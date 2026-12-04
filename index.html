@@ -1,5 +1,4 @@
 <!DOCTYPE html>
-
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -8,26 +7,16 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* VOICE: calm, exact, tool first.
-   IDEA: a precision instrument with a readout and one scale.
-   PICTURE: the before/after viewer itself, large, with a split handle.
-   COLOUR and TYPE: aluminium, black, orange pointer; Geist.
-   LAYOUT: viewer on top, readout line, controls in one row below. */
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111,#eceded);--mute:light-dark(#5c5f66,#9a9da4);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111,#eceded);--mute:light-dark(#5c5f66,#9a9da4);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00;--ok:light-dark(#1f7a3a,#5fd38a);--err:light-dark(#c23400,#ff7a45)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
 button,select,input{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-</head>
-<body>
-<style>
 h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
 .sub{color:var(--mute);margin:0 0 20px;max-width:68ch}
 .stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:clamp(260px,46vw,520px);display:grid;place-items:center;overflow:hidden}
-.drop{display:grid;place-items:center;gap:10px;text-align:center;padding:32px;cursor:pointer;width:100%;height:100%;position:absolute;inset:0}
+.drop{display:grid;place-items:center;align-content:center;gap:10px;text-align:center;padding:32px;cursor:pointer;position:absolute;inset:0}
 .drop strong{font-size:22px;font-weight:500}.drop span{color:var(--mute)}
 .stage.over{outline:2px dashed var(--acc);outline-offset:-8px}
 .view{position:relative;max-width:100%;width:fit-content;display:none}
@@ -47,20 +36,33 @@ input[type=range]{accent-color:var(--acc);width:180px}
 .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 .btn:disabled{opacity:.4;cursor:default}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.msg{min-height:1.5em;margin:12px 0 0;color:var(--mute)}.msg.err{color:#d93a00}
+.msg{min-height:1.5em;margin:12px 0 0;color:var(--mute)}.msg.err{color:var(--err)}
+.queue{list-style:none;margin:22px 0 0;padding:0;border-top:1px solid var(--line)}
+.queue li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+.queue li.cur{background:var(--panel)}
+.queue .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
+.queue .mt{grid-column:1;color:var(--mute);font-size:14px}
+.queue .st{grid-row:1/3;grid-column:2;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
+.queue .st.done{color:var(--ok)}.queue .st.err{color:var(--err)}.queue .st.busy{color:var(--acc)}
+.queue .x{grid-row:1/3;grid-column:3;min-width:44px;min-height:44px;border:0;background:none;color:var(--mute);font-size:14px;cursor:pointer;border-radius:8px}
+.queue .x:hover{color:var(--ink);background:var(--line)}
 .note{font-size:14px;color:var(--mute);border-top:1px solid var(--line);margin-top:28px;padding-top:14px;max-width:80ch}
 #vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
 </style>
+</head>
+<body>
 <main class="band">
   <h1>Upscale photos and videos to 1080p</h1>
-  <p class="sub">Drop a picture or a clip. Everything runs in your browser, so the file never leaves your device.</p>
+  <p class="sub">Drop one file or a whole batch. Everything runs in your browser, so nothing leaves your device.</p>
+  <p class="sub">Whatsapp: +63 945 1967 622 | Discord: jayne0040 | Telegram: @housecraze</p>
+   
 
   <div class="stage" id="stage">
     <label class="drop" id="drop" for="file">
-      <strong>Drop a photo or video here</strong>
-      <span>or tap to choose · JPG, PNG, WebP, MP4, MOV, WebM</span>
+      <strong>Drop photos or videos here</strong>
+      <span>or tap to choose · select as many as you like</span>
     </label>
-    <input type="file" id="file" accept="image/*,video/*" hidden>
+    <input type="file" id="file" accept="image/*,video/*" multiple hidden>
     <div class="view" id="view">
       <canvas id="cv"></canvas>
       <img id="orig" alt="Original">
@@ -81,26 +83,35 @@ input[type=range]{accent-color:var(--acc);width:180px}
     <label>Sharpening <span id="shv">50%</span>
       <input type="range" id="sharp" min="0" max="150" value="50">
     </label>
-    <label id="fmtl">Photo format
+    <label>Photo format
       <select id="fmt"><option value="png">PNG (lossless)</option><option value="jpg">JPEG (smaller)</option></select>
     </label>
     <button class="btn" id="go" disabled>Upscale and save</button>
-    <button class="btn ghost" id="cancel" hidden>Cancel</button>
-    <button class="btn ghost" id="other" hidden>Choose another file</button>
+    <button class="btn ghost" id="cancel" hidden>Stop</button>
+    <button class="btn ghost" id="add">Add files</button>
+    <button class="btn ghost" id="clear" hidden>Clear list</button>
   </div>
   <p class="msg" id="msg"></p>
 
-  <p class="note">How it works: a bicubic (Catmull-Rom) resize on your graphics card, followed by an adjustable unsharp mask. It makes things bigger and crisper, but it can't invent detail that was never captured, so very blurry or tiny sources will still look soft. Videos are processed in real time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while it runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.</p>
+  <ul class="queue" id="queue" hidden></ul>
+
+  <p class="note">The settings above apply to every file in the list. Tap a file to preview it. Each result downloads on its own as soon as it's done; with several files your browser may ask once to allow multiple downloads, so choose Allow. How it works: a bicubic (Catmull-Rom) resize on your graphics card, followed by an adjustable unsharp mask. It makes things bigger and crisper, but it can't invent detail that was never captured. Videos are processed in real time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while a batch runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.</p>
   <video id="vid" playsinline preload="auto"></video>
 </main>
 
 <script>
 {
 const $=id=>document.getElementById(id);
-const cv=$('cv'),vid=$('vid'),msg=$('msg');
-let gl,P1,P2,srcTex,midTex,fbo,W=0,H=0,SW=0,SH=0,mode=null,srcCanvas=null,fileName='upscaled',running=false,cancelled=false,dl=null,actx,anode,adest,objURL;
+const cv=$('cv'),vid=$('vid'),msg=$('msg'),list=$('queue');
+let gl,P1,P2,srcTex,midTex,fbo,W=0,H=0,SW=0,SH=0,mode=null,srcCanvas=null,objURL=null;
+let queue=[],cur=null,batch=false,running=false,cancelled=false,stopNow=null,actx,anode,adest,nid=0;
 
 const say=(t,err)=>{msg.textContent=t;msg.className='msg'+(err?' err':'')};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const mb=b=>(b/1048576).toFixed(b<1048576*10?1:0)+' MB';
+const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name);
+const isImage=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name);
+const baseName=f=>f.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'')||'upscaled';
 
 /* ---------- WebGL ---------- */
 const VS=`#version 300 es
@@ -142,7 +153,7 @@ function setSize(sw,sh){
   SW=sw;SH=sh;const t=+$('target').value,s=t/Math.min(sw,sh);
   W=Math.max(2,Math.round(sw*s/2)*2);H=Math.max(2,Math.round(sh*s/2)*2);
   const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  if(W>max||H>max)throw new Error('That size is too big for this device’s graphics card. Try a lower target.');
+  if(W>max||H>max)throw new Error('Too big for this device’s graphics card. Try a lower target.');
   cv.width=W;cv.height=H;
   gl.bindTexture(gl.TEXTURE_2D,midTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,midTex,0);
@@ -165,107 +176,152 @@ function render(el){
 }
 const redraw=()=>{try{if(mode==='photo')render(srcCanvas);else if(mode==='video'&&!running&&vid.readyState>=2)render(vid)}catch(e){say(e.message,1)}};
 
-/* ---------- loading ---------- */
-function reset(){
-  mode=null;running=false;$('view').style.display='none';$('drop').style.display='';$('readout').hidden=true;
-  $('go').disabled=true;$('other').hidden=true;$('prog').style.display='none';say('');
-  vid.removeAttribute('src');vid.load();if(objURL)URL.revokeObjectURL(objURL);objURL=null;
+/* ---------- queue ---------- */
+const stText={wait:'Waiting',busy:'Working',done:'Saved',err:'Failed'};
+function renderList(){
+  list.hidden=!queue.length;$('clear').hidden=!queue.length||batch;
+  list.innerHTML=queue.map(q=>`<li data-id="${q.id}" class="${q===cur?'cur':''}">
+    <span class="nm">${esc(q.file.name)}</span>
+    <span class="mt">${q.kind==='video'?'Video':'Photo'} · ${mb(q.file.size)}${q.dims?' · '+esc(q.dims):''}${q.note?' · '+esc(q.note):''}</span>
+    <span class="st ${q.status}">${q.status==='busy'&&q.pct!=null?q.pct+'%':stText[q.status]}</span>
+    <button class="x" data-x="${q.id}" aria-label="${q.status==='wait'?'Remove':'Redo'} ${esc(q.file.name)}" ${batch?'disabled':''}>${q.status==='wait'?'✕':'Redo'}</button>
+  </li>`).join('');
+  const pending=queue.filter(q=>q.status==='wait').length;
+  $('go').disabled=batch||!pending;
+  $('go').textContent=pending>1?`Upscale and save all (${pending})`:'Upscale and save';
 }
-async function load(f){
-  if(!f)return;reset();
-  try{if(!gl)initGL()}catch(e){return say(e.message,1)}
-  fileName=f.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'')||'upscaled';
-  objURL=URL.createObjectURL(f);
-  try{
-    if(f.type.startsWith('image/')){
-      const img=new Image();img.src=objURL;await img.decode();
-      srcCanvas=document.createElement('canvas');srcCanvas.width=img.naturalWidth;srcCanvas.height=img.naturalHeight;
-      srcCanvas.getContext('2d').drawImage(img,0,0);
-      mode='photo';setSize(img.naturalWidth,img.naturalHeight);render(srcCanvas);
-      $('orig').src=objURL;$('orig').hidden=false;$('kind').textContent='Photo';
-      $('fmtl').hidden=false;
-    }else if(f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)){
-      vid.src=objURL;
-      await new Promise((ok,no)=>{vid.onloadedmetadata=ok;vid.onerror=()=>no(new Error('This browser can’t play that video format. Try MP4 (H.264).'))});
-      mode='video';setSize(vid.videoWidth,vid.videoHeight);
-      vid.currentTime=Math.min(1,vid.duration/3||0);await new Promise(ok=>vid.onseeked=ok);render(vid);
-      $('orig').hidden=true;$('fmtl').hidden=true;
-      const d=vid.duration;$('kind').textContent=`Video · ${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`;
-    }else throw new Error('That doesn’t look like a photo or video.');
-    $('drop').style.display='none';$('view').style.display='block';$('go').disabled=false;$('other').hidden=false;
-    split();say(mode==='photo'?'Drag across the picture to compare. Adjust sharpening to taste.':'Preview shows one frame. Adjust sharpening, then process.');
-  }catch(e){reset();say(e.message,1)}
+function setStatus(q,status,note){q.status=status;if(note!==undefined)q.note=note;renderList()}
+function addFiles(files){
+  const ok=[...files].filter(f=>isImage(f)||isVideo(f));
+  const skipped=files.length-ok.length;
+  for(const f of ok)queue.push({id:++nid,file:f,kind:isVideo(f)?'video':'photo',status:'wait',note:''});
+  renderList();
+  if(skipped)say(`${skipped} file${skipped>1?'s were':' was'} skipped because ${skipped>1?'they aren’t':'it isn’t a'} photo${skipped>1?'s or videos':' or video'}.`,1);
+  else if(ok.length)say(queue.length>1?`${queue.length} files in the list. Tap one to preview it.`:'');
+  if(!cur&&ok.length&&!batch){const f=queue.find(q=>q.status==='wait');show(f).catch(e=>{setStatus(f,'err',e.message);say(e.message,1)})}
 }
-function split(){const v=$('split').value;$('orig').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('bar').style.left=v+'%';$('bar').hidden=mode!=='photo';
-  document.querySelectorAll('.tag,.split').forEach(e=>e.hidden=mode!=='photo')}
+
+/* ---------- loading a file into the viewer ---------- */
+async function show(q){
+  if(!q)return;
+  if(!gl)initGL();
+  cur=q;renderList();
+  if(objURL)URL.revokeObjectURL(objURL);objURL=URL.createObjectURL(q.file);
+  mode=null;
+  if(q.kind==='photo'){
+    const img=new Image();img.src=objURL;
+    try{await img.decode()}catch{throw new Error('This browser can’t open that image.')}
+    srcCanvas=document.createElement('canvas');srcCanvas.width=img.naturalWidth;srcCanvas.height=img.naturalHeight;
+    srcCanvas.getContext('2d').drawImage(img,0,0);
+    setSize(img.naturalWidth,img.naturalHeight);mode='photo';render(srcCanvas);
+    $('orig').src=objURL;$('orig').hidden=false;$('kind').textContent='Photo';
+  }else{
+    vid.pause();vid.src=objURL;
+    await new Promise((ok,no)=>{vid.onloadedmetadata=ok;vid.onerror=()=>no(new Error('This browser can’t play that video format. Try MP4 (H.264).'))});
+    setSize(vid.videoWidth,vid.videoHeight);mode='video';
+    vid.currentTime=Math.min(1,vid.duration/3||0);await new Promise(ok=>vid.onseeked=ok);render(vid);
+    $('orig').hidden=true;
+    const d=vid.duration;$('kind').textContent=`Video · ${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`;
+  }
+  q.dims=`${SW}×${SH}`;
+  $('drop').style.display='none';$('view').style.display='block';split();renderList();
+}
+function split(){const v=$('split').value,p=mode==='photo';$('orig').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('bar').style.left=v+'%';
+  document.querySelectorAll('.tag,.split,#bar').forEach(e=>e.hidden=!p)}
 
 /* ---------- saving ---------- */
-async function save(name,blob){
-  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
-    setTimeout(()=>URL.revokeObjectURL(a.href),60000);say(`Saved ${name} (${(blob.size/1048576).toFixed(1)} MB). Check your downloads.`);return}
-  try{await dl.save({filename:name,data:blob});say(`Saved ${name} (${(blob.size/1048576).toFixed(1)} MB).`)}
-  catch(e){say(e.code==='declined'?'Save cancelled.':e.code==='host_unavailable'?'This app can’t save files. Open the page in a browser or on a computer.':'Could not save: '+(e.message||e.code),e.code!=='declined')}
+function download(name,blob){
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
 }
-async function savePhoto(){
+async function doPhoto(q){
   render(srcCanvas);
   const jpg=$('fmt').value==='jpg';
   const blob=await new Promise(ok=>cv.toBlob(ok,jpg?'image/jpeg':'image/png',.95));
-  save(`${fileName}_${$('target').value}p.${jpg?'jpg':'png'}`,blob);
+  if(!blob)throw new Error('Could not encode the image.');
+  download(`${baseName(q.file)}_${$('target').value}p.${jpg?'jpg':'png'}`,blob);
 }
 function pickMime(){
   for(const m of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])
     if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;
   return null;
 }
-async function processVideo(){
-  const mime=pickMime();if(!mime)return say('This browser can’t record video. Try Chrome or Edge on a computer.',1);
-  running=true;cancelled=false;$('go').disabled=true;$('cancel').hidden=false;$('other').hidden=true;$('target').disabled=true;
-  $('prog').style.display='block';$('progi').style.width='0';say('Processing… keep this tab visible.');
-  try{
-    if(!actx){actx=new AudioContext();anode=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();anode.connect(adest)}
-    await actx.resume();
-    const rvfc='requestVideoFrameCallback' in vid;
-    const cs=cv.captureStream(rvfc?0:30),vt=cs.getVideoTracks()[0];
-    const ms=new MediaStream([vt,...adest.stream.getAudioTracks()]);
-    const rec=new MediaRecorder(ms,{mimeType:mime,videoBitsPerSecond:Math.round(W*H*6),audioBitsPerSecond:160000});
-    const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-    const done=new Promise(ok=>rec.onstop=ok);
-    vid.pause();vid.currentTime=0;await new Promise(ok=>vid.onseeked=ok);
-    vid.muted=false;vid.loop=false;
-    const tick=()=>{if(!running)return;render(vid);vt.requestFrame&&vt.requestFrame();
-      $('progi').style.width=(vid.currentTime/vid.duration*100)+'%';
-      rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick)};
-    rec.start(1000);
-    rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
-    await vid.play();
-    await new Promise(ok=>{vid.onended=ok;$('cancel').onclick=()=>{cancelled=true;vid.pause();ok()}});
-    running=false;rec.stop();await done;
-    if(cancelled){say('Cancelled.');return}
-    $('progi').style.width='100%';
-    const ext=mime.startsWith('video/mp4')?'mp4':'webm';
-    const blob=new Blob(chunks,{type:mime.split(';')[0]});
-    say('Done. Choose where to save it.');
-    $('go').textContent='Save video again';lastVideo={name:`${fileName}_${$('target').value}p.${ext}`,blob};
-    await save(lastVideo.name,blob);
-  }catch(e){say('Processing failed: '+e.message,1)}
-  finally{running=false;$('go').disabled=false;$('cancel').hidden=true;$('other').hidden=false;$('target').disabled=false}
+async function doVideo(q){
+  const mime=pickMime();if(!mime)throw new Error('This browser can’t record video. Try Chrome or Edge on a computer.');
+  if(!actx){actx=new AudioContext();anode=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();anode.connect(adest)}
+  await actx.resume();
+  const rvfc='requestVideoFrameCallback' in vid;
+  const cs=cv.captureStream(rvfc?0:30),vt=cs.getVideoTracks()[0];
+  const rec=new MediaRecorder(new MediaStream([vt,...adest.stream.getAudioTracks()]),{mimeType:mime,videoBitsPerSecond:Math.round(W*H*6),audioBitsPerSecond:160000});
+  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  const done=new Promise(ok=>rec.onstop=ok);
+  vid.pause();vid.currentTime=0;await new Promise(ok=>vid.onseeked=ok);
+  vid.muted=false;vid.loop=false;running=true;
+  let last=-1;
+  const tick=()=>{if(!running)return;render(vid);vt.requestFrame&&vt.requestFrame();
+    const p=Math.floor(vid.currentTime/vid.duration*100);$('progi').style.width=p+'%';
+    if(p!==last){last=p;q.pct=p;const s=list.querySelector(`li[data-id="${q.id}"] .st`);if(s)s.textContent=p+'%'}
+    rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick)};
+  rec.start(1000);
+  rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
+  let note='';
+  try{await vid.play()}catch(e){vid.muted=true;note='no audio (browser blocked sound)';await vid.play()}
+  await new Promise(ok=>{vid.onended=ok;stopNow=()=>{vid.pause();ok()}});
+  running=false;stopNow=null;rec.stop();await done;
+  if(cancelled)return null;
+  download(`${baseName(q.file)}_${$('target').value}p.${mime.startsWith('video/mp4')?'mp4':'webm'}`,new Blob(chunks,{type:mime.split(';')[0]}));
+  return note;
 }
-let lastVideo=null;
+async function runAll(){
+  try{if(!gl)initGL()}catch(e){return say(e.message,1)}
+  batch=true;cancelled=false;$('cancel').hidden=false;$('add').disabled=$('target').disabled=true;renderList();
+  const todo=queue.filter(q=>q.status==='wait');let n=0,fails=0;
+  for(const q of todo){
+    if(cancelled)break;
+    if(!queue.includes(q))continue;
+    n++;q.pct=null;setStatus(q,'busy','');
+    say(`Working on ${n} of ${todo.length}: ${q.file.name}${q.kind==='video'?' (real time, keep this tab visible)':''}`);
+    $('prog').style.display=q.kind==='video'?'block':'none';$('progi').style.width='0';
+    try{
+      await show(q);
+      let note='';
+      if(q.kind==='photo')await doPhoto(q);else note=await doVideo(q);
+      if(cancelled&&q.kind==='video'){setStatus(q,'wait','');break}
+      setStatus(q,'done',note||'');
+    }catch(e){fails++;running=false;setStatus(q,'err',e.message)}
+  }
+  batch=false;running=false;$('cancel').hidden=true;$('prog').style.display='none';$('add').disabled=$('target').disabled=false;renderList();
+  const saved=todo.filter(q=>q.status==='done').length;
+  say(cancelled?`Stopped. ${saved} file${saved===1?'':'s'} saved.`:`Finished: ${saved} saved${fails?`, ${fails} failed (see the list)`:''}. Check your downloads.`,!!fails&&!cancelled);
+}
 
 /* ---------- events ---------- */
-$('file').onchange=e=>load(e.target.files[0]);
+$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
 const st=$('stage');
 st.ondragover=e=>{e.preventDefault();st.classList.add('over')};
 st.ondragleave=()=>st.classList.remove('over');
-st.ondrop=e=>{e.preventDefault();st.classList.remove('over');load(e.dataTransfer.files[0])};
+st.ondrop=e=>{e.preventDefault();st.classList.remove('over');if(!batch)addFiles(e.dataTransfer.files)};
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(!batch&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
 $('split').oninput=split;
 $('sharp').oninput=()=>{$('shv').textContent=$('sharp').value+'%';redraw()};
-$('target').onchange=()=>{if(!mode)return;try{setSize(SW,SH);redraw();lastVideo=null;$('go').textContent='Upscale and save'}catch(e){say(e.message,1)}};
-$('other').onclick=()=>{lastVideo=null;$('go').textContent='Upscale and save';$('file').value='';$('file').click()};
-$('go').onclick=()=>{if(mode==='photo')savePhoto();else if(mode==='video'){lastVideo?save(lastVideo.name,lastVideo.blob):processVideo()}};
-$('sharp').addEventListener('change',()=>{if(lastVideo){lastVideo=null;$('go').textContent='Upscale and save'}});
-
-if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+$('target').onchange=()=>{if(!mode)return;try{setSize(SW,SH);redraw()}catch(e){say(e.message,1)}};
+$('add').onclick=()=>$('file').click();
+$('go').onclick=runAll;
+$('cancel').onclick=()=>{cancelled=true;if(stopNow)stopNow();say('Stopping…')};
+$('clear').onclick=()=>{queue=[];cur=null;mode=null;$('view').style.display='none';$('drop').style.display='';$('readout').hidden=true;
+  vid.removeAttribute('src');vid.load();if(objURL)URL.revokeObjectURL(objURL);objURL=null;renderList();say('')};
+list.onclick=e=>{
+  if(batch)return;
+  const x=e.target.closest('[data-x]');
+  if(x){const q=queue.find(q=>q.id==x.dataset.x);if(!q)return;
+    if(q.status==='wait'){queue=queue.filter(i=>i!==q);if(cur===q){cur=null;const nx=queue[0];if(nx)show(nx).catch(err=>say(err.message,1));else $('clear').onclick()}}
+    else setStatus(q,'wait','');
+    renderList();return}
+  const li=e.target.closest('li');if(!li)return;
+  const q=queue.find(q=>q.id==li.dataset.id);
+  if(q)show(q).then(()=>say(q.kind==='photo'?'Drag across the picture to compare.':'Preview shows one frame of the video.')).catch(err=>{setStatus(q,'err',err.message);say(err.message,1)});
+};
 }
 </script>
 </body>
