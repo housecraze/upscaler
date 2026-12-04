@@ -1,8 +1,0 @@
-{
- "kty": "EC",
- "crv": "P-256",
- "x": "_S-03uB2Fc-f06lLLB3wzkkkc8WGLAGOJxM-RCaySlU",
- "y": "x9vn5W5q4e687-WmNVDaGBuzEY8oFefLc466SMqzJRo",
- "d": "HNI8Vk09zuEUihfSvDWIqre2yoyiRnF7l-8MhbkFdQw",
- "note": "SECRET signing key for 1080p Upscaler licences. Never upload or share."
-}
