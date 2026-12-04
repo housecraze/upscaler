@@ -72,7 +72,6 @@ input[type=range]{accent-color:var(--acc);width:180px}
 <main class="band">
   <h1>Upscale photos and videos to 1080p</h1>
   <p class="sub">Drop one file or a whole batch. Everything runs in your browser, so nothing leaves your device.</p>
-  <p class="sub">Whatsapp: +63 945 1967 622 | Discord: jayne0040 | Telegram: @housecraze</p>
 
   <div class="stage" id="stage">
     <label class="drop" id="drop" for="file">
@@ -113,34 +112,64 @@ input[type=range]{accent-color:var(--acc);width:180px}
   <ul class="queue" id="queue" hidden></ul>
 
   <p class="note">The settings above apply to every file in the list. Tap a file to preview it. Each result downloads on its own as soon as it's done; with several files your browser may ask once to allow multiple downloads, so choose Allow. How it works: a bicubic (Catmull-Rom) resize on your graphics card, followed by an adjustable unsharp mask. It makes things bigger and crisper, but it can't invent detail that was never captured. Videos are processed in real time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while a batch runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.</p>
-  <div class="lic" id="lic" hidden><span id="licinfo"></span><button id="chg">Change key</button></div>
+  <div class="lic" id="lic" hidden><span id="licinfo"></span><button id="chg">Change key</button><button id="rmdev" hidden>Remove this device</button></div>
   <video id="vid" playsinline preload="auto"></video>
 </main>
 
 <script>
 {
 /* ---------- licence check ---------- */
+// Paste your Cloudflare Worker address between the quotes, e.g. 'https://upscaler-licence.yourname.workers.dev'
+const SERVER='';
 const PUB={kty:'EC',crv:'P-256',x:'_S-03uB2Fc-f06lLLB3wzkkkc8WGLAGOJxM-RCaySlU',y:'x9vn5W5q4e687-WmNVDaGBuzEY8oFefLc466SMqzJRo'};
+const GRACE=3*86400; // days the app keeps working offline after its last successful check
 const $=id=>document.getElementById(id);
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
 const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
 const fmt=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+const nowS=()=>Date.now()/1000;
+const BAD='That doesn’t look like a valid key. Check you copied all of it.';
 let current=null;
+function deviceId(){let d=store.get('ups_dev');if(!d){d=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));store.set('ups_dev',d)}return d}
+function deviceLabel(){const u=navigator.userAgent;
+  const b=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';
+  const o=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'device';
+  return `${b} on ${o}`}
 async function verify(str){
   const raw=String(str).replace(/\s+/g,'').replace(/^UPS-/i,'');
-  let b;try{b=b64d(raw)}catch{throw new Error('That doesn’t look like a valid key. Check you copied all of it.')}
-  if(b.length<74||b[0]!==1)throw new Error('That doesn’t look like a valid key. Check you copied all of it.');
+  let b;try{b=b64d(raw)}catch{throw new Error(BAD)}
+  const ver=b[0];
+  if(b.length<74||(ver!==1&&ver!==2))throw new Error(BAD);
   const payload=b.slice(0,b.length-64),sig=b.slice(b.length-64);
   const k=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,payload))throw new Error('This key isn’t valid.');
   const dv=new DataView(payload.buffer,payload.byteOffset,payload.byteLength);
-  const exp=dv.getUint32(1),iat=dv.getUint32(5),n=payload[9];
-  const name=new TextDecoder().decode(payload.slice(10,10+n));
-  const now=Date.now()/1000,seen=+(store.get('ups_seen')||0);
+  let o=9,limit=1;if(ver===2){limit=payload[9]||1;o=10}
+  const exp=dv.getUint32(1),iat=dv.getUint32(5),n=payload[o];
+  const name=new TextDecoder().decode(payload.slice(o+1,o+1+n));
+  const now=nowS(),seen=+(store.get('ups_seen')||0);
   if(now+86400<seen)throw new Error('Your device’s date and time look wrong. Set them to automatic and try again.');
   store.set('ups_seen',String(Math.max(now,seen)));
   if(exp<now)throw new Error(`This key expired on ${fmt(exp)}. Ask for a new one to keep using the upscaler.`);
-  return {exp,iat,name,key:'UPS-'+raw};
+  return {exp,iat,name,limit,key:'UPS-'+raw};
+}
+async function call(path,key){
+  const r=await fetch(SERVER.replace(/\/+$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,device:deviceId(),label:deviceLabel()})});
+  return r.json();
+}
+// fresh=true: a key just typed in, so the server must answer. false: a saved key, offline grace allowed.
+async function check(str,fresh){
+  const l=await verify(str);
+  if(!SERVER)return l;
+  let d;
+  try{d=await call('/activate',l.key)}
+  catch{
+    if(!fresh&&nowS()-(+(store.get('ups_ok')||0))<GRACE)return l;
+    throw new Error('Couldn’t reach the licence server. Check your internet connection and try again.');
+  }
+  if(!d.ok){const e=new Error(d.error||'This key can’t be used.');e.code=d.code;throw e}
+  store.set('ups_ok',String(nowS()));l.used=d.used;
+  return l;
 }
 function showLock(msg,canCancel){
   $('lockmsg').textContent=msg||'Paste the key you were sent to unlock the upscaler.';
@@ -148,27 +177,35 @@ function showLock(msg,canCancel){
 }
 function unlocked(l){
   current=l;$('lock').hidden=true;
-  const days=Math.ceil((l.exp-Date.now()/1000)/86400);
-  $('licinfo').textContent=`${l.name?'Licensed to '+l.name+' · ':''}access until ${fmt(l.exp)} (${days} day${days===1?'':'s'} left)`;
-  $('lic').hidden=false;
+  const days=Math.ceil((l.exp-nowS())/86400);
+  $('licinfo').textContent=`${l.name?'Licensed to '+l.name+' · ':''}access until ${fmt(l.exp)} (${days} day${days===1?'':'s'} left)${SERVER&&l.limit?` · ${l.limit} device${l.limit===1?'':'s'} allowed`:''}`;
+  $('lic').hidden=false;$('rmdev').hidden=!SERVER;
 }
 window.licenceOK=async()=>{
   if(!current){showLock();return false}
   try{current=await verify(current.key);return true}catch(e){current=null;store.del('ups_key');showLock(e.message);return false}
 };
 $('unlock').onclick=async()=>{
-  const v=$('keyin').value.trim();if(!v){$('keyerr').textContent='Paste your key first.';return}
-  $('unlock').disabled=true;
-  try{const l=await verify(v);store.set('ups_key',l.key);$('keyin').value='';unlocked(l)}
+  const v=$('keyin').value.trim();if(!v){$('keyerr').textContent='Paste your key first.';$('keyerr').className='msg err';return}
+  $('unlock').disabled=true;$('keyerr').className='msg';$('keyerr').textContent='Checking…';
+  try{const l=await check(v,true);store.set('ups_key',l.key);$('keyin').value='';$('keyerr').textContent='';unlocked(l)}
   catch(e){$('keyerr').textContent=e.message;$('keyerr').className='msg err'}
   finally{$('unlock').disabled=false}
 };
 $('keyin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('unlock').click()}});
 $('chg').onclick=()=>showLock('Paste a new key to replace the current one.',true);
 $('lockcancel').onclick=()=>{if(current)$('lock').hidden=true};
+$('rmdev').onclick=async()=>{
+  if(!current)return;
+  if($('rmdev').dataset.sure!=='1'){$('rmdev').dataset.sure='1';$('rmdev').textContent='Tap again to confirm';setTimeout(()=>{$('rmdev').dataset.sure='';$('rmdev').textContent='Remove this device'},4000);return}
+  try{await call('/deactivate',current.key)}catch{}
+  store.del('ups_key');store.del('ups_ok');current=null;$('lic').hidden=true;$('rmdev').dataset.sure='';$('rmdev').textContent='Remove this device';
+  showLock('This device has been removed from your key. You can now use the key on another device.');
+};
 if(!window.crypto||!crypto.subtle){$('lockmsg').textContent='This page must be opened over https to check keys.'}
 else{const saved=store.get('ups_key');
-  if(saved)verify(saved).then(unlocked).catch(e=>{store.del('ups_key');showLock(e.message)});}
+  if(saved){$('lockmsg').textContent='Checking your key…';
+    check(saved,false).then(unlocked).catch(e=>{if(!/reach/.test(e.message))store.del('ups_key');showLock(e.message)})}}
 }
 </script>
 <script>
