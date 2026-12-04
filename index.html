@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>1080p Upscaler</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, exact, tool first.
+   IDEA: a precision instrument with a readout and one scale.
+   PICTURE: the before/after viewer itself, large, with a split handle.
+   COLOUR and TYPE: aluminium, black, orange pointer; Geist.
+   LAYOUT: viewer on top, readout line, controls in one row below. */
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111,#eceded);--mute:light-dark(#5c5f66,#9a9da4);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
+button,select,input{font:inherit;color:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
+.sub{color:var(--mute);margin:0 0 20px;max-width:68ch}
+.stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:clamp(260px,46vw,520px);display:grid;place-items:center;overflow:hidden}
+.drop{display:grid;place-items:center;gap:10px;text-align:center;padding:32px;cursor:pointer;width:100%;height:100%;position:absolute;inset:0}
+.drop strong{font-size:22px;font-weight:500}.drop span{color:var(--mute)}
+.stage.over{outline:2px dashed var(--acc);outline-offset:-8px}
+.view{position:relative;max-width:100%;width:fit-content;display:none}
+.view canvas{display:block;max-width:100%;max-height:520px;width:auto;height:auto}
+.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
+.split{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
+.bar{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none}
+.tag{position:absolute;top:10px;font-size:13px;background:rgba(0,0,0,.6);color:#fff;padding:2px 8px;border-radius:6px;pointer-events:none}
+.readout{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;margin:16px 0 4px;font-variant-numeric:tabular-nums}
+.readout b{font-size:26px;font-weight:500;white-space:nowrap}.readout span{color:var(--mute);white-space:nowrap}
+.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0;display:none}.prog i{display:block;height:100%;width:0;background:var(--acc)}
+.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin-top:14px}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+select,input[type=range]{min-height:44px}select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px}
+input[type=range]{accent-color:var(--acc);width:180px}
+.btn{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.msg{min-height:1.5em;margin:12px 0 0;color:var(--mute)}.msg.err{color:#d93a00}
+.note{font-size:14px;color:var(--mute);border-top:1px solid var(--line);margin-top:28px;padding-top:14px;max-width:80ch}
+#vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
+</style>
+<main class="band">
+  <h1>Upscale photos and videos to 1080p</h1>
+  <p class="sub">Drop a picture or a clip. Everything runs in your browser, so the file never leaves your device.</p>
+
+  <div class="stage" id="stage">
+    <label class="drop" id="drop" for="file">
+      <strong>Drop a photo or video here</strong>
+      <span>or tap to choose · JPG, PNG, WebP, MP4, MOV, WebM</span>
+    </label>
+    <input type="file" id="file" accept="image/*,video/*" hidden>
+    <div class="view" id="view">
+      <canvas id="cv"></canvas>
+      <img id="orig" alt="Original">
+      <div class="bar" id="bar"></div>
+      <span class="tag" style="left:10px">Original</span>
+      <span class="tag" style="right:10px">Upscaled</span>
+      <input type="range" class="split" id="split" min="0" max="100" value="50" aria-label="Compare original and upscaled">
+    </div>
+  </div>
+
+  <div class="readout" id="readout" hidden><b id="dims"></b><span id="factor"></span><span id="kind"></span></div>
+  <div class="prog" id="prog"><i id="progi"></i></div>
+
+  <div class="ctl">
+    <label>Target
+      <select id="target"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select>
+    </label>
+    <label>Sharpening <span id="shv">50%</span>
+      <input type="range" id="sharp" min="0" max="150" value="50">
+    </label>
+    <label id="fmtl">Photo format
+      <select id="fmt"><option value="png">PNG (lossless)</option><option value="jpg">JPEG (smaller)</option></select>
+    </label>
+    <button class="btn" id="go" disabled>Upscale and save</button>
+    <button class="btn ghost" id="cancel" hidden>Cancel</button>
+    <button class="btn ghost" id="other" hidden>Choose another file</button>
+  </div>
+  <p class="msg" id="msg"></p>
+
+  <p class="note">How it works: a bicubic (Catmull-Rom) resize on your graphics card, followed by an adjustable unsharp mask. It makes things bigger and crisper, but it can't invent detail that was never captured, so very blurry or tiny sources will still look soft. Videos are processed in real time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while it runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.</p>
+  <video id="vid" playsinline preload="auto"></video>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const cv=$('cv'),vid=$('vid'),msg=$('msg');
+let gl,P1,P2,srcTex,midTex,fbo,W=0,H=0,SW=0,SH=0,mode=null,srcCanvas=null,fileName='upscaled',running=false,cancelled=false,dl=null,actx,anode,adest,objURL;
+
+const say=(t,err)=>{msg.textContent=t;msg.className='msg'+(err?' err':'')};
+
+/* ---------- WebGL ---------- */
+const VS=`#version 300 es
+out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
+const FS1=`#version 300 es
+precision highp float;uniform sampler2D src;uniform vec2 ss;in vec2 uv;out vec4 o;
+float cr(float t){t=abs(t);return t<1.?((1.5*t-2.5)*t*t+1.):(t<2.?(((-.5*t+2.5)*t-4.)*t+2.):0.);}
+void main(){vec2 p=uv*ss-.5;vec2 i=floor(p),f=p-i;vec4 s=vec4(0);float w=0.;
+for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){float k=cr(float(x)-f.x)*cr(float(y)-f.y);s+=texture(src,(i+vec2(x,y)+.5)/ss)*k;w+=k;}
+o=clamp(s/w,0.,1.);}`;
+const FS2=`#version 300 es
+precision highp float;uniform sampler2D src;uniform vec2 ds;uniform float amt,r;in vec2 uv;out vec4 o;
+void main(){vec2 d=r/ds;vec4 c=texture(src,uv);
+vec3 b=c.rgb*4.+(texture(src,uv+vec2(d.x,0)).rgb+texture(src,uv-vec2(d.x,0)).rgb+texture(src,uv+vec2(0,d.y)).rgb+texture(src,uv-vec2(0,d.y)).rgb)*2.
++texture(src,uv+d).rgb+texture(src,uv-d).rgb+texture(src,uv+vec2(d.x,-d.y)).rgb+texture(src,uv+vec2(-d.x,d.y)).rgb;
+o=vec4(clamp(c.rgb+amt*(c.rgb-b/16.),0.,1.),c.a);}`;
+
+function prog(fs){
+  const p=gl.createProgram();
+  for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){
+    const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
+    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));
+    gl.attachShader(p,sh);
+  }
+  gl.linkProgram(p);return p;
+}
+function tex(filter){
+  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+  return t;
+}
+function initGL(){
+  gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false,alpha:true});
+  if(!gl)throw new Error('Your browser does not support WebGL2, which this tool needs.');
+  P1=prog(FS1);P2=prog(FS2);srcTex=tex(gl.NEAREST);midTex=tex(gl.LINEAR);fbo=gl.createFramebuffer();
+}
+function setSize(sw,sh){
+  SW=sw;SH=sh;const t=+$('target').value,s=t/Math.min(sw,sh);
+  W=Math.max(2,Math.round(sw*s/2)*2);H=Math.max(2,Math.round(sh*s/2)*2);
+  const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  if(W>max||H>max)throw new Error('That size is too big for this device’s graphics card. Try a lower target.');
+  cv.width=W;cv.height=H;
+  gl.bindTexture(gl.TEXTURE_2D,midTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,midTex,0);
+  $('dims').textContent=`${sw}×${sh} → ${W}×${H}`;
+  $('factor').textContent=s>=1?`×${s.toFixed(2)} larger`:`already above ${t}p, this will shrink it`;
+  $('readout').hidden=false;
+}
+function render(el){
+  gl.bindTexture(gl.TEXTURE_2D,srcTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,W,H);gl.useProgram(P1);
+  gl.uniform1i(gl.getUniformLocation(P1,'src'),0);gl.uniform2f(gl.getUniformLocation(P1,'ss'),SW,SH);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(P2);
+  gl.bindTexture(gl.TEXTURE_2D,midTex);
+  gl.uniform1i(gl.getUniformLocation(P2,'src'),0);gl.uniform2f(gl.getUniformLocation(P2,'ds'),W,H);
+  gl.uniform1f(gl.getUniformLocation(P2,'amt'),$('sharp').value/100);
+  gl.uniform1f(gl.getUniformLocation(P2,'r'),Math.min(3,Math.max(1,W/SW*.6)));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+const redraw=()=>{try{if(mode==='photo')render(srcCanvas);else if(mode==='video'&&!running&&vid.readyState>=2)render(vid)}catch(e){say(e.message,1)}};
+
+/* ---------- loading ---------- */
+function reset(){
+  mode=null;running=false;$('view').style.display='none';$('drop').style.display='';$('readout').hidden=true;
+  $('go').disabled=true;$('other').hidden=true;$('prog').style.display='none';say('');
+  vid.removeAttribute('src');vid.load();if(objURL)URL.revokeObjectURL(objURL);objURL=null;
+}
+async function load(f){
+  if(!f)return;reset();
+  try{if(!gl)initGL()}catch(e){return say(e.message,1)}
+  fileName=f.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'')||'upscaled';
+  objURL=URL.createObjectURL(f);
+  try{
+    if(f.type.startsWith('image/')){
+      const img=new Image();img.src=objURL;await img.decode();
+      srcCanvas=document.createElement('canvas');srcCanvas.width=img.naturalWidth;srcCanvas.height=img.naturalHeight;
+      srcCanvas.getContext('2d').drawImage(img,0,0);
+      mode='photo';setSize(img.naturalWidth,img.naturalHeight);render(srcCanvas);
+      $('orig').src=objURL;$('orig').hidden=false;$('kind').textContent='Photo';
+      $('fmtl').hidden=false;
+    }else if(f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name)){
+      vid.src=objURL;
+      await new Promise((ok,no)=>{vid.onloadedmetadata=ok;vid.onerror=()=>no(new Error('This browser can’t play that video format. Try MP4 (H.264).'))});
+      mode='video';setSize(vid.videoWidth,vid.videoHeight);
+      vid.currentTime=Math.min(1,vid.duration/3||0);await new Promise(ok=>vid.onseeked=ok);render(vid);
+      $('orig').hidden=true;$('fmtl').hidden=true;
+      const d=vid.duration;$('kind').textContent=`Video · ${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`;
+    }else throw new Error('That doesn’t look like a photo or video.');
+    $('drop').style.display='none';$('view').style.display='block';$('go').disabled=false;$('other').hidden=false;
+    split();say(mode==='photo'?'Drag across the picture to compare. Adjust sharpening to taste.':'Preview shows one frame. Adjust sharpening, then process.');
+  }catch(e){reset();say(e.message,1)}
+}
+function split(){const v=$('split').value;$('orig').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('bar').style.left=v+'%';$('bar').hidden=mode!=='photo';
+  document.querySelectorAll('.tag,.split').forEach(e=>e.hidden=mode!=='photo')}
+
+/* ---------- saving ---------- */
+async function save(name,blob){
+  if(!dl){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),60000);say(`Saved ${name} (${(blob.size/1048576).toFixed(1)} MB). Check your downloads.`);return}
+  try{await dl.save({filename:name,data:blob});say(`Saved ${name} (${(blob.size/1048576).toFixed(1)} MB).`)}
+  catch(e){say(e.code==='declined'?'Save cancelled.':e.code==='host_unavailable'?'This app can’t save files. Open the page in a browser or on a computer.':'Could not save: '+(e.message||e.code),e.code!=='declined')}
+}
+async function savePhoto(){
+  render(srcCanvas);
+  const jpg=$('fmt').value==='jpg';
+  const blob=await new Promise(ok=>cv.toBlob(ok,jpg?'image/jpeg':'image/png',.95));
+  save(`${fileName}_${$('target').value}p.${jpg?'jpg':'png'}`,blob);
+}
+function pickMime(){
+  for(const m of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])
+    if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;
+  return null;
+}
+async function processVideo(){
+  const mime=pickMime();if(!mime)return say('This browser can’t record video. Try Chrome or Edge on a computer.',1);
+  running=true;cancelled=false;$('go').disabled=true;$('cancel').hidden=false;$('other').hidden=true;$('target').disabled=true;
+  $('prog').style.display='block';$('progi').style.width='0';say('Processing… keep this tab visible.');
+  try{
+    if(!actx){actx=new AudioContext();anode=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();anode.connect(adest)}
+    await actx.resume();
+    const rvfc='requestVideoFrameCallback' in vid;
+    const cs=cv.captureStream(rvfc?0:30),vt=cs.getVideoTracks()[0];
+    const ms=new MediaStream([vt,...adest.stream.getAudioTracks()]);
+    const rec=new MediaRecorder(ms,{mimeType:mime,videoBitsPerSecond:Math.round(W*H*6),audioBitsPerSecond:160000});
+    const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+    const done=new Promise(ok=>rec.onstop=ok);
+    vid.pause();vid.currentTime=0;await new Promise(ok=>vid.onseeked=ok);
+    vid.muted=false;vid.loop=false;
+    const tick=()=>{if(!running)return;render(vid);vt.requestFrame&&vt.requestFrame();
+      $('progi').style.width=(vid.currentTime/vid.duration*100)+'%';
+      rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick)};
+    rec.start(1000);
+    rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
+    await vid.play();
+    await new Promise(ok=>{vid.onended=ok;$('cancel').onclick=()=>{cancelled=true;vid.pause();ok()}});
+    running=false;rec.stop();await done;
+    if(cancelled){say('Cancelled.');return}
+    $('progi').style.width='100%';
+    const ext=mime.startsWith('video/mp4')?'mp4':'webm';
+    const blob=new Blob(chunks,{type:mime.split(';')[0]});
+    say('Done. Choose where to save it.');
+    $('go').textContent='Save video again';lastVideo={name:`${fileName}_${$('target').value}p.${ext}`,blob};
+    await save(lastVideo.name,blob);
+  }catch(e){say('Processing failed: '+e.message,1)}
+  finally{running=false;$('go').disabled=false;$('cancel').hidden=true;$('other').hidden=false;$('target').disabled=false}
+}
+let lastVideo=null;
+
+/* ---------- events ---------- */
+$('file').onchange=e=>load(e.target.files[0]);
+const st=$('stage');
+st.ondragover=e=>{e.preventDefault();st.classList.add('over')};
+st.ondragleave=()=>st.classList.remove('over');
+st.ondrop=e=>{e.preventDefault();st.classList.remove('over');load(e.dataTransfer.files[0])};
+$('split').oninput=split;
+$('sharp').oninput=()=>{$('shv').textContent=$('sharp').value+'%';redraw()};
+$('target').onchange=()=>{if(!mode)return;try{setSize(SW,SH);redraw();lastVideo=null;$('go').textContent='Upscale and save'}catch(e){say(e.message,1)}};
+$('other').onclick=()=>{lastVideo=null;$('go').textContent='Upscale and save';$('file').value='';$('file').click()};
+$('go').onclick=()=>{if(mode==='photo')savePhoto();else if(mode==='video'){lastVideo?save(lastVideo.name,lastVideo.blob):processVideo()}};
+$('sharp').addEventListener('change',()=>{if(lastVideo){lastVideo=null;$('go').textContent='Upscale and save'}});
+
+if(window.claude&&claude.use)claude.use('downloads').then(d=>{dl=d}).catch(()=>{});
+}
+</script>
+</body>
+</html>
