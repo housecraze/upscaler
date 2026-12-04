@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upscaler Key Generator</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111,#eceded);--mute:light-dark(#5c5f66,#9a9da4);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00;--err:light-dark(#c23400,#ff7a45);--ok:light-dark(#1f7a3a,#5fd38a)}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:clamp(20px,4vw,44px) max(5vw,16px)}
+h1{font-size:clamp(26px,4vw,36px);line-height:1.1;margin:0 0 6px}
+.sub{color:var(--mute);margin:0 0 22px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:18px}
+.card h2{font-size:18px;margin:0 0 10px}
+.grid{display:flex;flex-wrap:wrap;gap:14px;align-items:end}
+label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=text],input[type=date],select{min-height:44px;font-size:16px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.out{font:14px/1.4 ui-monospace,Menlo,monospace;word-break:break-all;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;margin:14px 0 10px}
+.msg{min-height:1.4em;color:var(--mute);margin:10px 0 0}.err{color:var(--err)}.ok{color:var(--ok)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--mute);font-weight:500}
+td.k{font-family:ui-monospace,Menlo,monospace;word-break:break-all;max-width:260px}
+td .btn{min-height:36px;padding:0 10px;font-size:14px}
+.exp{color:var(--err)}
+</style>
+</head>
+<body>
+<main>
+  <h1>Upscaler key generator</h1>
+  <p class="sub">Keep this page on your own computer. Don't upload it with the upscaler, and never share the signing key file.</p>
+
+  <section class="card" id="keycard">
+    <h2>1. Signing key</h2>
+    <p id="keystate" class="msg">Load your <b>upscaler-signing-key.json</b> file once. This browser will remember it.</p>
+    <div class="grid" style="margin-top:10px">
+      <label class="btn ghost" style="display:inline-grid;place-items:center;color:var(--ink)">Load signing key file<input type="file" id="kf" accept=".json,application/json" hidden></label>
+      <button class="btn ghost" id="forget" hidden>Forget key on this browser</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>2. Make a key</h2>
+    <div class="grid">
+      <label>Customer name (shown in their app)
+        <input type="text" id="name" maxlength="40" placeholder="e.g. Maria Santos">
+      </label>
+      <label>Access length
+        <select id="len"><option value="1">1 day (trial)</option><option value="7">7 days</option><option value="30" selected>30 days</option><option value="90">90 days</option><option value="365">1 year</option><option value="custom">Until a date…</option></select>
+      </label>
+      <label id="datel" hidden>Expires on
+        <input type="date" id="date">
+      </label>
+      <button class="btn" id="gen">Create key</button>
+    </div>
+    <div id="result" hidden>
+      <div class="out" id="out"></div>
+      <div class="grid"><button class="btn" id="copy">Copy key</button><span id="expinfo" class="msg" style="margin:0"></span></div>
+    </div>
+    <p class="msg" id="msg"></p>
+  </section>
+
+  <section class="card">
+    <h2>Keys you've made</h2>
+    <p class="msg" id="empty">None yet. Keys you create are listed here, on this browser only.</p>
+    <div style="overflow-x:auto"><table id="log" hidden><thead><tr><th>Customer</th><th>Made</th><th>Expires</th><th>Key</th><th></th></tr></thead><tbody></tbody></table></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const b64e=u=>btoa(String.fromCharCode(...u)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const fmt=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
+let signKey=null;
+const say=(t,c)=>{$('msg').textContent=t;$('msg').className='msg '+(c||'')};
+
+async function loadJwk(jwk){
+  if(!jwk||jwk.kty!=='EC'||jwk.crv!=='P-256'||!jwk.d)throw new Error('That isn’t the signing key file.');
+  signKey=await crypto.subtle.importKey('jwk',{kty:'EC',crv:'P-256',x:jwk.x,y:jwk.y,d:jwk.d},{name:'ECDSA',namedCurve:'P-256'},false,['sign']);
+  $('keystate').innerHTML='<span class="ok">Signing key loaded.</span> You can create keys.';$('forget').hidden=false;
+}
+$('kf').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{const j=JSON.parse(await f.text());await loadJwk(j);store.set('ups_signing',JSON.stringify(j))}
+  catch(err){$('keystate').innerHTML='<span class="err">'+esc(err.message||'Could not read that file.')+'</span>'}
+  e.target.value='';
+};
+$('forget').onclick=()=>{store.del('ups_signing');signKey=null;$('forget').hidden=true;$('keystate').textContent='Key forgotten. Load the file again to create keys.'};
+$('len').onchange=()=>{$('datel').hidden=$('len').value!=='custom'};
+
+async function makeKey(name,exp){
+  const iat=Math.floor(Date.now()/1000);
+  const nb=new TextEncoder().encode(name).slice(0,60);
+  const p=new Uint8Array(10+nb.length);const dv=new DataView(p.buffer);
+  p[0]=1;dv.setUint32(1,exp);dv.setUint32(5,iat);p[9]=nb.length;p.set(nb,10);
+  const sig=new Uint8Array(await crypto.subtle.sign({name:'ECDSA',hash:'SHA-256'},signKey,p));
+  const all=new Uint8Array(p.length+sig.length);all.set(p);all.set(sig,p.length);
+  return {key:'UPS-'+b64e(all),iat};
+}
+$('gen').onclick=async()=>{
+  if(!signKey)return say('Load your signing key file first (step 1).','err');
+  const name=$('name').value.trim();
+  let exp;
+  if($('len').value==='custom'){
+    const d=$('date').value;if(!d)return say('Pick an expiry date.','err');
+    const [y,m,dd]=d.split('-').map(Number);exp=Math.floor(new Date(y,m-1,dd,23,59,59).getTime()/1000);
+  }else exp=Math.floor(Date.now()/1000)+(+$('len').value)*86400;
+  if(exp<=Date.now()/1000)return say('That date is in the past.','err');
+  try{
+    const {key,iat}=await makeKey(name,exp);
+    $('out').textContent=key;$('result').hidden=false;$('expinfo').textContent=`Works until ${fmt(exp)}`;
+    const log=JSON.parse(store.get('ups_log')||'[]');log.unshift({name,iat,exp,key});store.set('ups_log',JSON.stringify(log));
+    renderLog();say('Key created. Copy it and send it to your customer.','ok');
+  }catch(e){say('Could not create the key: '+e.message,'err')}
+};
+async function copy(text){
+  try{await navigator.clipboard.writeText(text);return true}catch{
+    const t=document.createElement('textarea');t.value=text;document.body.appendChild(t);t.select();
+    const ok=document.execCommand('copy');t.remove();return ok}
+}
+$('copy').onclick=async()=>say(await copy($('out').textContent)?'Copied.':'Could not copy. Select the key and copy it by hand.',' ok');
+function renderLog(){
+  const log=JSON.parse(store.get('ups_log')||'[]'),now=Date.now()/1000;
+  $('empty').hidden=!!log.length;$('log').hidden=!log.length;
+  $('log').tBodies[0].innerHTML=log.map((r,i)=>`<tr><td>${esc(r.name||'(no name)')}</td><td>${fmt(r.iat)}</td><td class="${r.exp<now?'exp':''}">${fmt(r.exp)}${r.exp<now?' (expired)':''}</td><td class="k">${esc(r.key.slice(0,22))}…</td><td><button class="btn ghost" data-i="${i}">Copy</button></td></tr>`).join('');
+}
+$('log').onclick=async e=>{const b=e.target.closest('[data-i]');if(!b)return;const r=JSON.parse(store.get('ups_log')||'[]')[b.dataset.i];
+  if(r){const ok=await copy(r.key);b.textContent=ok?'Copied':'Failed';setTimeout(()=>b.textContent='Copy',1500)}};
+renderLog();
+if(!window.crypto||!crypto.subtle)$('keystate').innerHTML='<span class="err">This browser can’t create keys here. Open the file in Chrome or Edge.</span>';
+else{const s=store.get('ups_signing');if(s)loadJwk(JSON.parse(s)).catch(()=>{})}
+}
+</script>
+</body>
+</html>
