@@ -1,438 +1,1758 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>1080p Upscaler</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#e9eaec,#141517);--panel:light-dark(#f6f6f7,#1d1f22);--ink:light-dark(#111,#eceded);--mute:light-dark(#5c5f66,#9a9da4);--line:light-dark(#cfd1d5,#2e3136);--acc:#ff4f00;--ok:light-dark(#1f7a3a,#5fd38a);--err:light-dark(#c23400,#ff7a45)}
-*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Geist,system-ui,sans-serif;overflow-x:clip}
-.band{padding:clamp(20px,3vw,44px) max(5vw,16px);max-width:1240px;margin:0 auto}
-button,select,input{font:inherit;color:inherit}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-h1{font-size:clamp(28px,4vw,40px);line-height:1.05;margin:0 0 6px;font-weight:600;text-wrap:balance}
-.sub{color:var(--mute);margin:0 0 20px;max-width:68ch}
-.stage{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;min-height:clamp(260px,46vw,520px);display:grid;place-items:center;overflow:hidden}
-.drop{display:grid;place-items:center;align-content:center;gap:10px;text-align:center;padding:32px;cursor:pointer;position:absolute;inset:0}
-.drop strong{font-size:22px;font-weight:500}.drop span{color:var(--mute)}
-.stage.over{outline:2px dashed var(--acc);outline-offset:-8px}
-.view{position:relative;max-width:100%;width:fit-content;display:none}
-.view canvas{display:block;max-width:100%;max-height:520px;width:auto;height:auto}
-.view img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill}
-.split{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:ew-resize;margin:0}
-.bar{position:absolute;top:0;bottom:0;width:2px;background:var(--acc);pointer-events:none}
-.tag{position:absolute;top:10px;font-size:13px;background:rgba(0,0,0,.6);color:#fff;padding:2px 8px;border-radius:6px;pointer-events:none}
-.readout{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:baseline;margin:16px 0 4px;font-variant-numeric:tabular-nums}
-.readout b{font-size:26px;font-weight:500;white-space:nowrap}.readout span{color:var(--mute);white-space:nowrap}
-.prog{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:10px 0;display:none}.prog i{display:block;height:100%;width:0;background:var(--acc)}
-.ctl{display:flex;flex-wrap:wrap;gap:14px 22px;align-items:end;margin-top:14px}
-label{display:grid;gap:4px;font-size:14px;color:var(--mute)}
-select,input[type=range]{min-height:44px}select{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:0 10px;font-size:16px}
-input[type=range]{accent-color:var(--acc);width:180px}
-.btn{min-height:44px;padding:0 20px;border-radius:10px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);font-weight:500;cursor:pointer}
-.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
-.btn:disabled{opacity:.4;cursor:default}
-:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.msg{min-height:1.5em;margin:12px 0 0;color:var(--mute)}.msg.err{color:var(--err)}
-.queue{list-style:none;margin:22px 0 0;padding:0;border-top:1px solid var(--line)}
-.queue li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 14px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
-.queue li.cur{background:var(--panel)}
-.queue .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
-.queue .mt{grid-column:1;color:var(--mute);font-size:14px}
-.queue .st{grid-row:1/3;grid-column:2;font-size:14px;white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--mute)}
-.queue .st.done{color:var(--ok)}.queue .st.err{color:var(--err)}.queue .st.busy{color:var(--acc)}
-.queue .x{grid-row:1/3;grid-column:3;min-width:44px;min-height:44px;border:0;background:none;color:var(--mute);font-size:14px;cursor:pointer;border-radius:8px}
-.queue .x:hover{color:var(--ink);background:var(--line)}
-.note{font-size:14px;color:var(--mute);border-top:1px solid var(--line);margin-top:28px;padding-top:14px;max-width:80ch}
-#vid{position:fixed;left:0;bottom:0;width:2px;height:2px;opacity:.01;pointer-events:none}
-.lock{position:fixed;inset:0;z-index:50;background:var(--bg);display:grid;place-items:center;padding:20px}
-.lock[hidden]{display:none}
-.lockbox{width:min(520px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:clamp(22px,4vw,36px)}
-.lockbox h2{margin:0 0 6px;font-size:28px;line-height:1.1;font-weight:600}
-.lockbox p{margin:0 0 16px;color:var(--mute)}
-.lockbox textarea{width:100%;min-height:96px;font:15px/1.4 ui-monospace,Menlo,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical;word-break:break-all}
-.lockbox .row{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-.lic{font-size:14px;color:var(--mute);margin-top:18px;display:flex;gap:6px 14px;flex-wrap:wrap;align-items:center}
-.lic button{background:none;border:0;color:var(--ink);text-decoration:underline;cursor:pointer;min-height:44px;padding:0 4px}
-</style>
-</head>
-<body>
-<div class="lock" id="lock">
-  <div class="lockbox">
-    <h2>Enter your access key</h2>
-    <p id="lockmsg">Paste the key you were sent to unlock the upscaler.</p>
-    <textarea id="keyin" placeholder="UPS-..." spellcheck="false" autocomplete="off" aria-label="Access key"></textarea>
-    <div class="row"><button class="btn" id="unlock">Unlock</button><button class="btn ghost" id="lockcancel" hidden>Cancel</button></div>
-    <p class="msg" id="keyerr" style="margin-top:12px"></p>
-  </div>
-</div>
-<main class="band">
-  <h1>Upscale photos and videos to 1080p</h1>
-  <p class="sub">Drop one file or a whole batch. Everything runs in your browser, so nothing leaves your device.</p>
-
-  <div class="stage" id="stage">
-    <label class="drop" id="drop" for="file">
-      <strong>Drop photos or videos here</strong>
-      <span>or tap to choose · select as many as you like</span>
-    </label>
-    <input type="file" id="file" accept="image/*,video/*" multiple hidden>
-    <div class="view" id="view">
-      <canvas id="cv"></canvas>
-      <img id="orig" alt="Original">
-      <div class="bar" id="bar"></div>
-      <span class="tag" style="left:10px">Original</span>
-      <span class="tag" style="right:10px">Upscaled</span>
-      <input type="range" class="split" id="split" min="0" max="100" value="50" aria-label="Compare original and upscaled">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>1080p Upscaler</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#e9eaec, #141517);
+        --panel: light-dark(#f6f6f7, #1d1f22);
+        --ink: light-dark(#111, #eceded);
+        --mute: light-dark(#5c5f66, #9a9da4);
+        --line: light-dark(#cfd1d5, #2e3136);
+        --acc: #ff4f00;
+        --ok: light-dark(#1f7a3a, #5fd38a);
+        --err: light-dark(#c23400, #ff7a45);
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          16px/1.55 Geist,
+          system-ui,
+          sans-serif;
+        overflow-x: clip;
+      }
+      .band {
+        padding: clamp(20px, 3vw, 44px) max(5vw, 16px);
+        max-width: 1240px;
+        margin: 0 auto;
+      }
+      button,
+      select,
+      input {
+        font: inherit;
+        color: inherit;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      h1 {
+        font-size: clamp(28px, 4vw, 40px);
+        line-height: 1.05;
+        margin: 0 0 6px;
+        font-weight: 600;
+        text-wrap: balance;
+      }
+      .sub {
+        color: var(--mute);
+        margin: 0 0 20px;
+        max-width: 68ch;
+      }
+      .stage {
+        position: relative;
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        min-height: clamp(260px, 46vw, 520px);
+        display: grid;
+        place-items: center;
+        overflow: hidden;
+      }
+      .drop {
+        display: grid;
+        place-items: center;
+        align-content: center;
+        gap: 10px;
+        text-align: center;
+        padding: 32px;
+        cursor: pointer;
+        position: absolute;
+        inset: 0;
+      }
+      .drop strong {
+        font-size: 22px;
+        font-weight: 500;
+      }
+      .drop span {
+        color: var(--mute);
+      }
+      .stage.over {
+        outline: 2px dashed var(--acc);
+        outline-offset: -8px;
+      }
+      .view {
+        position: relative;
+        max-width: 100%;
+        width: fit-content;
+        display: none;
+      }
+      .view canvas {
+        display: block;
+        max-width: 100%;
+        max-height: 520px;
+        width: auto;
+        height: auto;
+      }
+      .stage.zoom {
+        display: block;
+        overflow: auto;
+        max-height: 75vh;
+        min-height: 0;
+      }
+      .stage.zoom .view {
+        max-width: none;
+      }
+      .stage.zoom .view canvas {
+        max-width: none;
+        max-height: none;
+      }
+      .view img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: fill;
+      }
+      .split {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        opacity: 0;
+        cursor: ew-resize;
+        margin: 0;
+      }
+      .bar {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        width: 2px;
+        background: var(--acc);
+        pointer-events: none;
+      }
+      .tag {
+        position: absolute;
+        top: 10px;
+        font-size: 13px;
+        background: rgba(0, 0, 0, 0.6);
+        color: #fff;
+        padding: 2px 8px;
+        border-radius: 6px;
+        pointer-events: none;
+      }
+      .readout {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px 22px;
+        align-items: baseline;
+        margin: 16px 0 4px;
+        font-variant-numeric: tabular-nums;
+      }
+      .readout b {
+        font-size: 26px;
+        font-weight: 500;
+        white-space: nowrap;
+      }
+      .readout span {
+        color: var(--mute);
+        white-space: nowrap;
+      }
+      .prog {
+        height: 6px;
+        background: var(--line);
+        border-radius: 3px;
+        overflow: hidden;
+        margin: 10px 0;
+        display: none;
+      }
+      .prog i {
+        display: block;
+        height: 100%;
+        width: 0;
+        background: var(--acc);
+      }
+      .ctl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 14px 22px;
+        align-items: end;
+        margin-top: 14px;
+      }
+      label {
+        display: grid;
+        gap: 4px;
+        font-size: 14px;
+        color: var(--mute);
+      }
+      select,
+      input[type='range'] {
+        min-height: 44px;
+      }
+      select {
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 0 10px;
+        font-size: 16px;
+      }
+      input[type='range'] {
+        accent-color: var(--acc);
+        width: 180px;
+      }
+      .btn {
+        min-height: 44px;
+        padding: 0 20px;
+        border-radius: 10px;
+        border: 1px solid var(--ink);
+        background: var(--ink);
+        color: var(--bg);
+        font-weight: 500;
+        cursor: pointer;
+      }
+      .btn.ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--line);
+      }
+      .btn:disabled {
+        opacity: 0.4;
+        cursor: default;
+      }
+      :focus-visible {
+        outline: 2px solid var(--acc);
+        outline-offset: 2px;
+      }
+      .msg {
+        min-height: 1.5em;
+        margin: 12px 0 0;
+        color: var(--mute);
+      }
+      .msg.err {
+        color: var(--err);
+      }
+      .queue {
+        list-style: none;
+        margin: 22px 0 0;
+        padding: 0;
+        border-top: 1px solid var(--line);
+      }
+      .queue li {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: 4px 14px;
+        align-items: center;
+        padding: 10px 4px;
+        border-bottom: 1px solid var(--line);
+        cursor: pointer;
+      }
+      .queue li.cur {
+        background: var(--panel);
+      }
+      .queue .nm {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-weight: 500;
+      }
+      .queue .mt {
+        grid-column: 1;
+        color: var(--mute);
+        font-size: 14px;
+      }
+      .queue .st {
+        grid-row: 1/3;
+        grid-column: 2;
+        font-size: 14px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+        color: var(--mute);
+      }
+      .queue .st.done {
+        color: var(--ok);
+      }
+      .queue .st.err {
+        color: var(--err);
+      }
+      .queue .st.busy {
+        color: var(--acc);
+      }
+      .queue .x {
+        grid-row: 1/3;
+        grid-column: 3;
+        min-width: 44px;
+        min-height: 44px;
+        border: 0;
+        background: none;
+        color: var(--mute);
+        font-size: 14px;
+        cursor: pointer;
+        border-radius: 8px;
+      }
+      .queue .x:hover {
+        color: var(--ink);
+        background: var(--line);
+      }
+      .note {
+        font-size: 14px;
+        color: var(--mute);
+        border-top: 1px solid var(--line);
+        margin-top: 28px;
+        padding-top: 14px;
+        max-width: 80ch;
+      }
+      #vid {
+        position: fixed;
+        left: 0;
+        bottom: 0;
+        width: 2px;
+        height: 2px;
+        opacity: 0.01;
+        pointer-events: none;
+      }
+      .lock {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        background: var(--bg);
+        display: grid;
+        place-items: center;
+        padding: 20px;
+      }
+      .lock[hidden] {
+        display: none;
+      }
+      .lockbox {
+        width: min(520px, 100%);
+        background: var(--panel);
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: clamp(22px, 4vw, 36px);
+      }
+      .lockbox h2 {
+        margin: 0 0 6px;
+        font-size: 28px;
+        line-height: 1.1;
+        font-weight: 600;
+      }
+      .lockbox p {
+        margin: 0 0 16px;
+        color: var(--mute);
+      }
+      .lockbox textarea {
+        width: 100%;
+        min-height: 96px;
+        font:
+          15px/1.4 ui-monospace,
+          Menlo,
+          monospace;
+        padding: 10px;
+        border-radius: 10px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        resize: vertical;
+        word-break: break-all;
+      }
+      .lockbox .row {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+        margin-top: 12px;
+      }
+      .lic {
+        font-size: 14px;
+        color: var(--mute);
+        margin-top: 18px;
+        display: flex;
+        gap: 6px 14px;
+        flex-wrap: wrap;
+        align-items: center;
+      }
+      .lic button {
+        background: none;
+        border: 0;
+        color: var(--ink);
+        text-decoration: underline;
+        cursor: pointer;
+        min-height: 44px;
+        padding: 0 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="lock" id="lock">
+      <div class="lockbox">
+        <h2>Enter your access key</h2>
+        <p id="lockmsg">Paste the key you were sent to unlock the upscaler.</p>
+        <textarea
+          id="keyin"
+          placeholder="UPS-..."
+          spellcheck="false"
+          autocomplete="off"
+          aria-label="Access key"
+        ></textarea>
+        <div class="row">
+          <button class="btn" id="unlock">Unlock</button
+          ><button class="btn ghost" id="lockcancel" hidden>Cancel</button>
+        </div>
+        <p class="msg" id="keyerr" style="margin-top: 12px"></p>
+      </div>
     </div>
-  </div>
+    <main class="band">
+      <h1>Upscale photos and videos to 1080p</h1>
+      <p class="sub">
+        Drop one file or a whole batch. Everything runs in your browser, so nothing leaves your
+        device.
+      </p>
 
-  <div class="readout" id="readout" hidden><b id="dims"></b><span id="factor"></span><span id="kind"></span></div>
-  <div class="prog" id="prog"><i id="progi"></i></div>
+      <div class="stage" id="stage">
+        <label class="drop" id="drop" for="file">
+          <strong>Drop photos or videos here</strong>
+          <span>or tap to choose · select as many as you like</span>
+        </label>
+        <input type="file" id="file" accept="image/*,video/*" multiple hidden />
+        <div class="view" id="view">
+          <canvas id="cv"></canvas>
+          <img id="orig" alt="Original" />
+          <div class="bar" id="bar"></div>
+          <span class="tag" style="left: 10px">Original</span>
+          <span class="tag" style="right: 10px">Upscaled</span>
+          <input
+            type="range"
+            class="split"
+            id="split"
+            min="0"
+            max="100"
+            value="50"
+            aria-label="Compare original and upscaled"
+          />
+        </div>
+      </div>
 
-  <div class="ctl">
-    <label>Target
-      <select id="target"><option value="720">720p</option><option value="1080" selected>1080p</option><option value="1440">1440p</option><option value="2160">4K</option></select>
-    </label>
-    <label>Sharpening <span id="shv">50%</span>
-      <input type="range" id="sharp" min="0" max="150" value="50">
-    </label>
-    <label>Photo format
-      <select id="fmt"><option value="png">PNG (lossless)</option><option value="jpg">JPEG (smaller)</option></select>
-    </label>
-    <button class="btn" id="go" disabled>Upscale and save</button>
-    <button class="btn ghost" id="cancel" hidden>Stop</button>
-    <button class="btn ghost" id="add">Add files</button>
-    <button class="btn ghost" id="clear" hidden>Clear list</button>
-  </div>
-  <p class="msg" id="msg"></p>
+      <div class="readout" id="readout" hidden>
+        <b id="dims"></b><span id="factor"></span><span id="kind"></span
+        ><button class="btn ghost" id="zoom" aria-pressed="false" style="margin-left: auto">
+          View at 100%
+        </button>
+      </div>
+      <div class="prog" id="prog"><i id="progi"></i></div>
 
-  <ul class="queue" id="queue" hidden></ul>
+      <div class="ctl">
+        <label
+          >Target
+          <select id="target">
+            <option value="720">720p</option>
+            <option value="1080" selected>1080p</option>
+            <option value="1440">1440p</option>
+            <option value="2160">4K</option>
+          </select>
+        </label>
+        <label
+          >Photo sharpening <span id="pshv">100%</span>
+          <input type="range" id="psharp" min="0" max="300" value="100" />
+        </label>
+        <label
+          >Photo clarity <span id="pclv">30%</span>
+          <input type="range" id="pclar" min="0" max="100" value="30" />
+        </label>
+        <label
+          >Video sharpening <span id="shv">50%</span>
+          <input type="range" id="sharp" min="0" max="150" value="50" />
+        </label>
+        <label
+          >Photo format
+          <select id="fmt">
+            <option value="png">PNG (lossless)</option>
+            <option value="jpg">JPEG (smaller)</option>
+          </select>
+        </label>
+        <button class="btn" id="go" disabled>Upscale and save</button>
+        <button class="btn ghost" id="cancel" hidden>Stop</button>
+        <button class="btn ghost" id="add">Add files</button>
+        <button class="btn ghost" id="clear" hidden>Clear list</button>
+      </div>
+      <p class="msg" id="msg"></p>
 
-  <p class="note">The settings above apply to every file in the list. Tap a file to preview it. Each result downloads on its own as soon as it's done; with several files your browser may ask once to allow multiple downloads, so choose Allow. How it works: a bicubic (Catmull-Rom) resize on your graphics card, followed by an adjustable unsharp mask. It makes things bigger and crisper, but it can't invent detail that was never captured. Videos are processed in real time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while a batch runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.</p>
-  <div class="lic" id="lic" hidden><span id="licinfo"></span><button id="chg">Change key</button><button id="rmdev" hidden>Remove this device</button></div>
-  <video id="vid" playsinline preload="auto"></video>
-</main>
+      <ul class="queue" id="queue" hidden></ul>
 
-<script>
-{
-/* ---------- licence check ---------- */
-// Paste your Cloudflare Worker address between the quotes, e.g. 'https://upscaler-licence.yourname.workers.dev'
-const SERVER='https://upscaler-licence.vidallocyriljayne.workers.dev/';
-const PUB={kty:'EC',crv:'P-256',x:'_S-03uB2Fc-f06lLLB3wzkkkc8WGLAGOJxM-RCaySlU',y:'x9vn5W5q4e687-WmNVDaGBuzEY8oFefLc466SMqzJRo'};
-const GRACE=3*86400; // days the app keeps working offline after its last successful check
-const $=id=>document.getElementById(id);
-const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
-const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');while(s.length%4)s+='=';return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
-const fmt=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
-const nowS=()=>Date.now()/1000;
-const BAD='That doesn’t look like a valid key. Check you copied all of it.';
-let current=null;
-function deviceId(){let d=store.get('ups_dev');if(!d){d=(crypto.randomUUID?crypto.randomUUID():Math.random().toString(36).slice(2)+Date.now().toString(36));store.set('ups_dev',d)}return d}
-function deviceLabel(){const u=navigator.userAgent;
-  const b=/Edg\//.test(u)?'Edge':/OPR\//.test(u)?'Opera':/Chrome\//.test(u)?'Chrome':/Firefox\//.test(u)?'Firefox':/Safari\//.test(u)?'Safari':'Browser';
-  const o=/iPhone/.test(u)?'iPhone':/iPad/.test(u)?'iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac OS X/.test(u)?'Mac':/Linux/.test(u)?'Linux':'device';
-  return `${b} on ${o}`}
-async function verify(str){
-  const raw=String(str).replace(/\s+/g,'').replace(/^UPS-/i,'');
-  let b;try{b=b64d(raw)}catch{throw new Error(BAD)}
-  const ver=b[0];
-  if(b.length<74||(ver!==1&&ver!==2))throw new Error(BAD);
-  const payload=b.slice(0,b.length-64),sig=b.slice(b.length-64);
-  const k=await crypto.subtle.importKey('jwk',PUB,{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
-  if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},k,sig,payload))throw new Error('This key isn’t valid.');
-  const dv=new DataView(payload.buffer,payload.byteOffset,payload.byteLength);
-  let o=9,limit=1;if(ver===2){limit=payload[9]||1;o=10}
-  const exp=dv.getUint32(1),iat=dv.getUint32(5),n=payload[o];
-  const name=new TextDecoder().decode(payload.slice(o+1,o+1+n));
-  const now=nowS(),seen=+(store.get('ups_seen')||0);
-  if(now+86400<seen)throw new Error('Your device’s date and time look wrong. Set them to automatic and try again.');
-  store.set('ups_seen',String(Math.max(now,seen)));
-  if(exp<now)throw new Error(`This key expired on ${fmt(exp)}. Ask for a new one to keep using the upscaler.`);
-  return {exp,iat,name,limit,key:'UPS-'+raw};
+      <p class="note">
+        The settings above apply to every file in the list. Tap a file to preview it. Each result
+        downloads on its own as soon as it's done; with several files your browser may ask once to
+        allow multiple downloads, so choose Allow. How it works: a bicubic (Catmull-Rom) resize on
+        your graphics card, followed by an adjustable unsharp mask. It makes things bigger and
+        crisper, but it can't invent detail that was never captured. Videos are processed in real
+        time, so a 2 minute clip takes about 2 minutes; keep this tab open and visible while a batch
+        runs. Audio is kept. Videos save as MP4 where your browser supports it, otherwise WebM.
+      </p>
+      <div class="lic" id="lic" hidden>
+        <span id="licinfo"></span><button id="chg">Change key</button
+        ><button id="rmdev" hidden>Remove this device</button>
+      </div>
+      <video id="vid" playsinline preload="auto"></video>
+    </main>
+
+    <script>
+      {
+        /* =====================================================================
+     LICENCE CHECK
+     Every key is signed with your private signing key (in keygen.html).
+     This page only holds the PUBLIC half, so it can check keys but
+     can't make them. If SERVER is set, the key is also checked online
+     so it can be limited to a number of devices or cancelled.
+     ===================================================================== */
+
+        // Your Cloudflare Worker address. Leave it empty ('') to check keys offline only.
+        const SERVER = 'https://upscaler-licence.vidallocyriljayne.workers.dev/';
+
+        // Public half of the signing key. Must match the key keygen.html signs with.
+        const PUBLIC_KEY = {
+          kty: 'EC',
+          crv: 'P-256',
+          x: '_S-03uB2Fc-f06lLLB3wzkkkc8WGLAGOJxM-RCaySlU',
+          y: 'x9vn5W5q4e687-WmNVDaGBuzEY8oFefLc466SMqzJRo',
+        };
+
+        // How long the app keeps working with no internet after its last successful online check.
+        const OFFLINE_GRACE_SECONDS = 3 * 24 * 60 * 60; // 3 days
+
+        const BAD_KEY_MESSAGE = 'That doesn’t look like a valid key. Check you copied all of it.';
+
+        const byId = (id) => document.getElementById(id);
+
+        // localStorage can be blocked in some browsers, so every access is wrapped in try/catch.
+        const storage = {
+          get(name) {
+            try {
+              return localStorage.getItem(name);
+            } catch {
+              return null;
+            }
+          },
+          set(name, value) {
+            try {
+              localStorage.setItem(name, value);
+            } catch {}
+          },
+          remove(name) {
+            try {
+              localStorage.removeItem(name);
+            } catch {}
+          },
+        };
+
+        const nowInSeconds = () => Date.now() / 1000;
+
+        const formatDate = (seconds) =>
+          new Date(seconds * 1000).toLocaleDateString(undefined, {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          });
+
+        // Keys are written in "base64url" text. This turns that text back into bytes.
+        function base64UrlToBytes(text) {
+          let base64 = text.replace(/-/g, '+').replace(/_/g, '/');
+          while (base64.length % 4) base64 += '=';
+          return Uint8Array.from(atob(base64), (char) => char.charCodeAt(0));
+        }
+
+        // The licence currently unlocked on this device (null when locked).
+        let currentLicence = null;
+
+        /* ---------- device identity (for the device limit) ---------- */
+
+        // A random ID created once and remembered in this browser.
+        function getDeviceId() {
+          let id = storage.get('ups_dev');
+          if (!id) {
+            id = crypto.randomUUID
+              ? crypto.randomUUID()
+              : Math.random().toString(36).slice(2) + Date.now().toString(36);
+            storage.set('ups_dev', id);
+          }
+          return id;
+        }
+
+        // A friendly name like "Chrome on Android", shown to you in the key generator.
+        function getDeviceLabel() {
+          const ua = navigator.userAgent;
+
+          let browser = 'Browser';
+          if (/Edg\//.test(ua)) browser = 'Edge';
+          else if (/OPR\//.test(ua)) browser = 'Opera';
+          else if (/Chrome\//.test(ua)) browser = 'Chrome';
+          else if (/Firefox\//.test(ua)) browser = 'Firefox';
+          else if (/Safari\//.test(ua)) browser = 'Safari';
+
+          let system = 'device';
+          if (/iPhone/.test(ua)) system = 'iPhone';
+          else if (/iPad/.test(ua)) system = 'iPad';
+          else if (/Android/.test(ua)) system = 'Android';
+          else if (/Windows/.test(ua)) system = 'Windows';
+          else if (/Mac OS X/.test(ua)) system = 'Mac';
+          else if (/Linux/.test(ua)) system = 'Linux';
+
+          return `${browser} on ${system}`;
+        }
+
+        /* ---------- offline check: signature and expiry ---------- */
+
+        /*
+    Key layout (after the "UPS-" prefix, decoded from base64url):
+      version 1: [1][expiry 4 bytes][issued 4 bytes][name length][name...][signature 64 bytes]
+      version 2: [2][expiry 4 bytes][issued 4 bytes][device limit][name length][name...][signature 64 bytes]
+    Times are Unix seconds. The signature covers everything before it.
+  */
+        async function verifyKeyOffline(keyText) {
+          const raw = String(keyText).replace(/\s+/g, '').replace(/^UPS-/i, '');
+
+          let bytes;
+          try {
+            bytes = base64UrlToBytes(raw);
+          } catch {
+            throw new Error(BAD_KEY_MESSAGE);
+          }
+
+          const version = bytes[0];
+          if (bytes.length < 74 || (version !== 1 && version !== 2)) {
+            throw new Error(BAD_KEY_MESSAGE);
+          }
+
+          const payload = bytes.slice(0, bytes.length - 64);
+          const signature = bytes.slice(bytes.length - 64);
+
+          const publicKey = await crypto.subtle.importKey(
+            'jwk',
+            PUBLIC_KEY,
+            { name: 'ECDSA', namedCurve: 'P-256' },
+            false,
+            ['verify'],
+          );
+          const signatureIsValid = await crypto.subtle.verify(
+            { name: 'ECDSA', hash: 'SHA-256' },
+            publicKey,
+            signature,
+            payload,
+          );
+          if (!signatureIsValid) throw new Error('This key isn’t valid.');
+
+          const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+          const expires = view.getUint32(1);
+          const issued = view.getUint32(5);
+
+          let deviceLimit = 1;
+          let nameStart = 9;
+          if (version === 2) {
+            deviceLimit = payload[9] || 1;
+            nameStart = 10;
+          }
+          const nameLength = payload[nameStart];
+          const name = new TextDecoder().decode(
+            payload.slice(nameStart + 1, nameStart + 1 + nameLength),
+          );
+
+          // Catch the device clock being wound back to keep an expired key alive.
+          const now = nowInSeconds();
+          const latestTimeSeen = Number(storage.get('ups_seen') || 0);
+          if (now + 86400 < latestTimeSeen) {
+            throw new Error(
+              'Your device’s date and time look wrong. Set them to automatic and try again.',
+            );
+          }
+          storage.set('ups_seen', String(Math.max(now, latestTimeSeen)));
+
+          if (expires < now) {
+            throw new Error(
+              `This key expired on ${formatDate(expires)}. Ask for a new one to keep using the upscaler.`,
+            );
+          }
+
+          return { expires, issued, name, deviceLimit, key: 'UPS-' + raw };
+        }
+
+        /* ---------- online check: device limit and cancelled keys ---------- */
+
+        async function callServer(path, key) {
+          const response = await fetch(SERVER.replace(/\/+$/, '') + path, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ key, device: getDeviceId(), label: getDeviceLabel() }),
+          });
+          return response.json();
+        }
+
+        // justTyped = true: a key the customer just entered, so the server must answer.
+        // justTyped = false: a saved key, which may keep working offline during the grace period.
+        async function checkKey(keyText, justTyped) {
+          const licence = await verifyKeyOffline(keyText);
+          if (!SERVER) return licence;
+
+          let answer;
+          try {
+            answer = await callServer('/activate', licence.key);
+          } catch {
+            const lastOnlineCheck = Number(storage.get('ups_ok') || 0);
+            if (!justTyped && nowInSeconds() - lastOnlineCheck < OFFLINE_GRACE_SECONDS)
+              return licence;
+            throw new Error(
+              'Couldn’t reach the licence server. Check your internet connection and try again.',
+            );
+          }
+
+          if (!answer.ok) {
+            const error = new Error(answer.error || 'This key can’t be used.');
+            error.code = answer.code;
+            throw error;
+          }
+
+          storage.set('ups_ok', String(nowInSeconds()));
+          return licence;
+        }
+
+        /* ---------- lock screen ---------- */
+
+        function showLockScreen(message, allowCancel) {
+          byId('lockmsg').textContent =
+            message || 'Paste the key you were sent to unlock the upscaler.';
+          byId('keyerr').textContent = '';
+          byId('lockcancel').hidden = !allowCancel;
+          byId('lock').hidden = false;
+          byId('keyin').focus();
+        }
+
+        function unlock(licence) {
+          currentLicence = licence;
+          byId('lock').hidden = true;
+
+          const daysLeft = Math.ceil((licence.expires - nowInSeconds()) / 86400);
+          let info = '';
+          if (licence.name) info += `Licensed to ${licence.name} · `;
+          info += `access until ${formatDate(licence.expires)} (${daysLeft} day${daysLeft === 1 ? '' : 's'} left)`;
+          if (SERVER)
+            info += ` · ${licence.deviceLimit} device${licence.deviceLimit === 1 ? '' : 's'} allowed`;
+
+          byId('licinfo').textContent = info;
+          byId('lic').hidden = false;
+          byId('rmdev').hidden = !SERVER;
+        }
+
+        // Called by the upscaler before each batch, so a key that expires mid-session locks again.
+        window.licenceOK = async () => {
+          if (!currentLicence) {
+            showLockScreen();
+            return false;
+          }
+          try {
+            currentLicence = await verifyKeyOffline(currentLicence.key);
+            return true;
+          } catch (error) {
+            currentLicence = null;
+            storage.remove('ups_key');
+            showLockScreen(error.message);
+            return false;
+          }
+        };
+
+        /* ---------- buttons ---------- */
+
+        byId('unlock').onclick = async () => {
+          const errorBox = byId('keyerr');
+          const typed = byId('keyin').value.trim();
+          if (!typed) {
+            errorBox.textContent = 'Paste your key first.';
+            errorBox.className = 'msg err';
+            return;
+          }
+
+          byId('unlock').disabled = true;
+          errorBox.className = 'msg';
+          errorBox.textContent = 'Checking…';
+          try {
+            const licence = await checkKey(typed, true);
+            storage.set('ups_key', licence.key);
+            byId('keyin').value = '';
+            errorBox.textContent = '';
+            unlock(licence);
+          } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.className = 'msg err';
+          } finally {
+            byId('unlock').disabled = false;
+          }
+        };
+
+        byId('keyin').addEventListener('keydown', (event) => {
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            byId('unlock').click();
+          }
+        });
+
+        byId('chg').onclick = () =>
+          showLockScreen('Paste a new key to replace the current one.', true);
+
+        byId('lockcancel').onclick = () => {
+          if (currentLicence) byId('lock').hidden = true;
+        };
+
+        // "Remove this device" frees this device's slot so the key can move to another device.
+        // It needs two taps so it isn't triggered by accident.
+        byId('rmdev').onclick = async () => {
+          const button = byId('rmdev');
+          if (!currentLicence) return;
+
+          if (button.dataset.sure !== '1') {
+            button.dataset.sure = '1';
+            button.textContent = 'Tap again to confirm';
+            setTimeout(() => {
+              button.dataset.sure = '';
+              button.textContent = 'Remove this device';
+            }, 4000);
+            return;
+          }
+
+          try {
+            await callServer('/deactivate', currentLicence.key);
+          } catch {}
+
+          storage.remove('ups_key');
+          storage.remove('ups_ok');
+          currentLicence = null;
+          byId('lic').hidden = true;
+          button.dataset.sure = '';
+          button.textContent = 'Remove this device';
+          showLockScreen(
+            'This device has been removed from your key. You can now use the key on another device.',
+          );
+        };
+
+        /* ---------- on page load ---------- */
+
+        if (!window.crypto || !crypto.subtle) {
+          byId('lockmsg').textContent = 'This page must be opened over https to check keys.';
+        } else {
+          const savedKey = storage.get('ups_key');
+          if (savedKey) {
+            byId('lockmsg').textContent = 'Checking your key…';
+            checkKey(savedKey, false)
+              .then(unlock)
+              .catch((error) => {
+                // Keep the saved key if it was only a connection problem, so it retries next time.
+                if (!/reach/.test(error.message)) storage.remove('ups_key');
+                showLockScreen(error.message);
+              });
+          }
+        }
+      }
+    </script>
+    <script>
+      {
+        /* =====================================================================
+     UPSCALER
+     How it works:
+       1. Each file goes into a queue (the list under the controls).
+       2. The current file is drawn on a <canvas> by the graphics card (WebGL),
+          in two passes:
+            pass 1: bicubic resize to the target size
+            pass 2: sharpening, plus "clarity" (local contrast) for photos
+       3. Photos: the canvas is saved as PNG or JPEG.
+          Videos: the video plays in real time, every frame is drawn on the
+          canvas, and the canvas plus the audio are recorded to a new file.
+     ===================================================================== */
+
+        const byId = (id) => document.getElementById(id);
+
+        const canvas = byId('cv');
+        const video = byId('vid');
+        const messageBox = byId('msg');
+        const queueList = byId('queue');
+        const stage = byId('stage');
+
+        /* ---------- state ---------- */
+
+        // WebGL objects, created once by initWebGL()
+        let gl = null;
+        let resizeProgram = null; // pass 1
+        let sharpenProgram = null; // pass 2
+        let sourceTexture = null; // the original photo or current video frame
+        let resizedTexture = null; // result of pass 1, read by pass 2
+        let resizedFramebuffer = null; // lets pass 1 draw into resizedTexture
+
+        // Sizes in pixels
+        let sourceWidth = 0;
+        let sourceHeight = 0;
+        let outputWidth = 0;
+        let outputHeight = 0;
+
+        let viewerMode = null; // 'photo', 'video' or null (nothing shown)
+        let photoCanvas = null; // the decoded photo, ready to upload to the graphics card
+        let fileUrl = null; // temporary URL of the file in the viewer
+
+        // Queue
+        let queue = []; // items: { id, file, kind, status, note, dims, percent }
+        let nextItemId = 0;
+        let shownItem = null; // the queue item in the viewer
+        let batchRunning = false;
+        let videoRecording = false;
+        let stopRequested = false;
+        let stopCurrentVideo = null; // set while a video records; call it to stop early
+
+        // Audio routing for video recording, created once
+        let audioContext = null;
+        let audioDestination = null;
+
+        /* ---------- small helpers ---------- */
+
+        function showMessage(text, isError) {
+          messageBox.textContent = text;
+          messageBox.className = 'msg' + (isError ? ' err' : '');
+        }
+
+        // Makes text safe to put inside HTML (file names can contain < > & etc.)
+        function escapeHtml(text) {
+          const replacements = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;',
+          };
+          return String(text).replace(/[&<>"']/g, (char) => replacements[char]);
+        }
+
+        function formatMegabytes(bytes) {
+          const mb = bytes / 1048576;
+          return mb.toFixed(mb < 10 ? 1 : 0) + ' MB';
+        }
+
+        const isVideoFile = (file) =>
+          file.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(file.name);
+
+        const isImageFile = (file) =>
+          file.type.startsWith('image/') || /\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(file.name);
+
+        // "My photo (1).jpg" -> "My photo 1", used to name the saved file
+        function fileNameWithoutExtension(file) {
+          const name = file.name.replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N} ._-]/gu, '');
+          return name || 'upscaled';
+        }
+
+        /* =====================================================================
+     WEBGL SHADERS (small programs that run on the graphics card)
+     ===================================================================== */
+
+        // Draws one triangle that covers the whole canvas and passes each pixel
+        // its position (uv) from 0 to 1.
+        const VERTEX_SHADER = `#version 300 es
+out vec2 uv;
+void main() {
+  vec2 corner = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  uv = corner;
+  gl_Position = vec4(corner * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+        // PASS 1: bicubic (Catmull-Rom) resize.
+        // Each output pixel is a weighted mix of the 4x4 nearest source pixels.
+        const RESIZE_SHADER = `#version 300 es
+precision highp float;
+uniform sampler2D sourceImage;
+uniform vec2 sourceSize;
+in vec2 uv;
+out vec4 colour;
+
+float catmullRom(float distance) {
+  distance = abs(distance);
+  if (distance < 1.0) return (1.5 * distance - 2.5) * distance * distance + 1.0;
+  if (distance < 2.0) return ((-0.5 * distance + 2.5) * distance - 4.0) * distance + 2.0;
+  return 0.0;
 }
-async function call(path,key){
-  const r=await fetch(SERVER.replace(/\/+$/,'')+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,device:deviceId(),label:deviceLabel()})});
-  return r.json();
-}
-// fresh=true: a key just typed in, so the server must answer. false: a saved key, offline grace allowed.
-async function check(str,fresh){
-  const l=await verify(str);
-  if(!SERVER)return l;
-  let d;
-  try{d=await call('/activate',l.key)}
-  catch{
-    if(!fresh&&nowS()-(+(store.get('ups_ok')||0))<GRACE)return l;
-    throw new Error('Couldn’t reach the licence server. Check your internet connection and try again.');
+
+void main() {
+  vec2 position = uv * sourceSize - 0.5;
+  vec2 base = floor(position);
+  vec2 fraction = position - base;
+
+  vec4 total = vec4(0.0);
+  float totalWeight = 0.0;
+  for (int y = -1; y <= 2; y++) {
+    for (int x = -1; x <= 2; x++) {
+      float weight = catmullRom(float(x) - fraction.x) * catmullRom(float(y) - fraction.y);
+      vec2 samplePoint = (base + vec2(x, y) + 0.5) / sourceSize;
+      total += texture(sourceImage, samplePoint) * weight;
+      totalWeight += weight;
+    }
   }
-  if(!d.ok){const e=new Error(d.error||'This key can’t be used.');e.code=d.code;throw e}
-  store.set('ups_ok',String(nowS()));l.used=d.used;
-  return l;
-}
-function showLock(msg,canCancel){
-  $('lockmsg').textContent=msg||'Paste the key you were sent to unlock the upscaler.';
-  $('keyerr').textContent='';$('lockcancel').hidden=!canCancel;$('lock').hidden=false;$('keyin').focus();
-}
-function unlocked(l){
-  current=l;$('lock').hidden=true;
-  const days=Math.ceil((l.exp-nowS())/86400);
-  $('licinfo').textContent=`${l.name?'Licensed to '+l.name+' · ':''}access until ${fmt(l.exp)} (${days} day${days===1?'':'s'} left)${SERVER&&l.limit?` · ${l.limit} device${l.limit===1?'':'s'} allowed`:''}`;
-  $('lic').hidden=false;$('rmdev').hidden=!SERVER;
-}
-window.licenceOK=async()=>{
-  if(!current){showLock();return false}
-  try{current=await verify(current.key);return true}catch(e){current=null;store.del('ups_key');showLock(e.message);return false}
-};
-$('unlock').onclick=async()=>{
-  const v=$('keyin').value.trim();if(!v){$('keyerr').textContent='Paste your key first.';$('keyerr').className='msg err';return}
-  $('unlock').disabled=true;$('keyerr').className='msg';$('keyerr').textContent='Checking…';
-  try{const l=await check(v,true);store.set('ups_key',l.key);$('keyin').value='';$('keyerr').textContent='';unlocked(l)}
-  catch(e){$('keyerr').textContent=e.message;$('keyerr').className='msg err'}
-  finally{$('unlock').disabled=false}
-};
-$('keyin').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('unlock').click()}});
-$('chg').onclick=()=>showLock('Paste a new key to replace the current one.',true);
-$('lockcancel').onclick=()=>{if(current)$('lock').hidden=true};
-$('rmdev').onclick=async()=>{
-  if(!current)return;
-  if($('rmdev').dataset.sure!=='1'){$('rmdev').dataset.sure='1';$('rmdev').textContent='Tap again to confirm';setTimeout(()=>{$('rmdev').dataset.sure='';$('rmdev').textContent='Remove this device'},4000);return}
-  try{await call('/deactivate',current.key)}catch{}
-  store.del('ups_key');store.del('ups_ok');current=null;$('lic').hidden=true;$('rmdev').dataset.sure='';$('rmdev').textContent='Remove this device';
-  showLock('This device has been removed from your key. You can now use the key on another device.');
-};
-if(!window.crypto||!crypto.subtle){$('lockmsg').textContent='This page must be opened over https to check keys.'}
-else{const saved=store.get('ups_key');
-  if(saved){$('lockmsg').textContent='Checking your key…';
-    check(saved,false).then(unlocked).catch(e=>{if(!/reach/.test(e.message))store.del('ups_key');showLock(e.message)})}}
-}
-</script>
-<script>
-{
-const $=id=>document.getElementById(id);
-const cv=$('cv'),vid=$('vid'),msg=$('msg'),list=$('queue');
-let gl,P1,P2,srcTex,midTex,fbo,W=0,H=0,SW=0,SH=0,mode=null,srcCanvas=null,objURL=null;
-let queue=[],cur=null,batch=false,running=false,cancelled=false,stopNow=null,actx,anode,adest,nid=0;
+  colour = clamp(total / totalWeight, 0.0, 1.0);
+}`;
 
-const say=(t,err)=>{msg.textContent=t;msg.className='msg'+(err?' err':'')};
-const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const mb=b=>(b/1048576).toFixed(b<1048576*10?1:0)+' MB';
-const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name);
-const isImage=f=>f.type.startsWith('image/')||/\.(jpe?g|png|webp|gif|bmp|avif)$/i.test(f.name);
-const baseName=f=>f.name.replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N} ._-]/gu,'')||'upscaled';
+        // PASS 2: sharpening and clarity.
+        // Sharpening: compares each pixel with a small blur around it and pushes it away
+        //   from the blur ("unsharp mask"), so edges get crisper.
+        // Clarity: the same idea with a much wider blur, which boosts texture and
+        //   local contrast. Only used for photos.
+        const SHARPEN_SHADER = `#version 300 es
+precision highp float;
+uniform sampler2D resizedImage;
+uniform vec2 outputSize;
+uniform float sharpenAmount;
+uniform float clarityAmount;
+uniform float radius;
+in vec2 uv;
+out vec4 colour;
 
-/* ---------- WebGL ---------- */
-const VS=`#version 300 es
-out vec2 uv;void main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);uv=p;gl_Position=vec4(p*2.-1.,0,1);}`;
-const FS1=`#version 300 es
-precision highp float;uniform sampler2D src;uniform vec2 ss;in vec2 uv;out vec4 o;
-float cr(float t){t=abs(t);return t<1.?((1.5*t-2.5)*t*t+1.):(t<2.?(((-.5*t+2.5)*t-4.)*t+2.):0.);}
-void main(){vec2 p=uv*ss-.5;vec2 i=floor(p),f=p-i;vec4 s=vec4(0);float w=0.;
-for(int y=-1;y<=2;y++)for(int x=-1;x<=2;x++){float k=cr(float(x)-f.x)*cr(float(y)-f.y);s+=texture(src,(i+vec2(x,y)+.5)/ss)*k;w+=k;}
-o=clamp(s/w,0.,1.);}`;
-const FS2=`#version 300 es
-precision highp float;uniform sampler2D src;uniform vec2 ds;uniform float amt,r;in vec2 uv;out vec4 o;
-void main(){vec2 d=r/ds;vec4 c=texture(src,uv);
-vec3 b=c.rgb*4.+(texture(src,uv+vec2(d.x,0)).rgb+texture(src,uv-vec2(d.x,0)).rgb+texture(src,uv+vec2(0,d.y)).rgb+texture(src,uv-vec2(0,d.y)).rgb)*2.
-+texture(src,uv+d).rgb+texture(src,uv-d).rgb+texture(src,uv+vec2(d.x,-d.y)).rgb+texture(src,uv+vec2(-d.x,d.y)).rgb;
-o=vec4(clamp(c.rgb+amt*(c.rgb-b/16.),0.,1.),c.a);}`;
+vec3 pixelAt(vec2 offset) {
+  return texture(resizedImage, uv + offset).rgb;
+}
 
-function prog(fs){
-  const p=gl.createProgram();
-  for(const [t,s] of [[gl.VERTEX_SHADER,VS],[gl.FRAGMENT_SHADER,fs]]){
-    const sh=gl.createShader(t);gl.shaderSource(sh,s);gl.compileShader(sh);
-    if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh));
-    gl.attachShader(p,sh);
+void main() {
+  vec2 step = radius / outputSize;
+  vec4 centre = texture(resizedImage, uv);
+
+  // Small 3x3 blur (weights 1-2-1)
+  vec3 blur = centre.rgb * 4.0;
+  blur += (pixelAt(vec2(step.x, 0.0)) + pixelAt(vec2(-step.x, 0.0)) +
+           pixelAt(vec2(0.0, step.y)) + pixelAt(vec2(0.0, -step.y))) * 2.0;
+  blur += pixelAt(step) + pixelAt(-step) +
+          pixelAt(vec2(step.x, -step.y)) + pixelAt(vec2(-step.x, step.y));
+  blur /= 16.0;
+
+  vec3 result = centre.rgb + sharpenAmount * (centre.rgb - blur);
+
+  if (clarityAmount > 0.0) {
+    // Wide blur: 24 samples on two rings around the pixel
+    vec3 wideBlur = vec3(0.0);
+    for (int i = 0; i < 12; i++) {
+      float angle = float(i) * 0.5235988; // 30 degrees
+      vec2 ring = vec2(cos(angle), sin(angle)) * step * 5.0;
+      wideBlur += pixelAt(ring) + pixelAt(ring * 0.45);
+    }
+    wideBlur /= 24.0;
+    result += clarityAmount * (centre.rgb - wideBlur);
   }
-  gl.linkProgram(p);return p;
-}
-function tex(filter){
-  const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,filter);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,filter);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  return t;
-}
-function initGL(){
-  gl=cv.getContext('webgl2',{preserveDrawingBuffer:true,premultipliedAlpha:false,alpha:true});
-  if(!gl)throw new Error('Your browser does not support WebGL2, which this tool needs.');
-  P1=prog(FS1);P2=prog(FS2);srcTex=tex(gl.NEAREST);midTex=tex(gl.LINEAR);fbo=gl.createFramebuffer();
-}
-function setSize(sw,sh){
-  SW=sw;SH=sh;const t=+$('target').value,s=t/Math.min(sw,sh);
-  W=Math.max(2,Math.round(sw*s/2)*2);H=Math.max(2,Math.round(sh*s/2)*2);
-  const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
-  if(W>max||H>max)throw new Error('Too big for this device’s graphics card. Try a lower target.');
-  cv.width=W;cv.height=H;
-  gl.bindTexture(gl.TEXTURE_2D,midTex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,W,H,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,midTex,0);
-  $('dims').textContent=`${sw}×${sh} → ${W}×${H}`;
-  $('factor').textContent=s>=1?`×${s.toFixed(2)} larger`:`already above ${t}p, this will shrink it`;
-  $('readout').hidden=false;
-}
-function render(el){
-  gl.bindTexture(gl.TEXTURE_2D,srcTex);gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
-  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,el);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,fbo);gl.viewport(0,0,W,H);gl.useProgram(P1);
-  gl.uniform1i(gl.getUniformLocation(P1,'src'),0);gl.uniform2f(gl.getUniformLocation(P1,'ss'),SW,SH);
-  gl.drawArrays(gl.TRIANGLES,0,3);
-  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.useProgram(P2);
-  gl.bindTexture(gl.TEXTURE_2D,midTex);
-  gl.uniform1i(gl.getUniformLocation(P2,'src'),0);gl.uniform2f(gl.getUniformLocation(P2,'ds'),W,H);
-  gl.uniform1f(gl.getUniformLocation(P2,'amt'),$('sharp').value/100);
-  gl.uniform1f(gl.getUniformLocation(P2,'r'),Math.min(3,Math.max(1,W/SW*.6)));
-  gl.drawArrays(gl.TRIANGLES,0,3);
-}
-const redraw=()=>{try{if(mode==='photo')render(srcCanvas);else if(mode==='video'&&!running&&vid.readyState>=2)render(vid)}catch(e){say(e.message,1)}};
 
-/* ---------- queue ---------- */
-const stText={wait:'Waiting',busy:'Working',done:'Saved',err:'Failed'};
-function renderList(){
-  list.hidden=!queue.length;$('clear').hidden=!queue.length||batch;
-  list.innerHTML=queue.map(q=>`<li data-id="${q.id}" class="${q===cur?'cur':''}">
-    <span class="nm">${esc(q.file.name)}</span>
-    <span class="mt">${q.kind==='video'?'Video':'Photo'} · ${mb(q.file.size)}${q.dims?' · '+esc(q.dims):''}${q.note?' · '+esc(q.note):''}</span>
-    <span class="st ${q.status}">${q.status==='busy'&&q.pct!=null?q.pct+'%':stText[q.status]}</span>
-    <button class="x" data-x="${q.id}" aria-label="${q.status==='wait'?'Remove':'Redo'} ${esc(q.file.name)}" ${batch?'disabled':''}>${q.status==='wait'?'✕':'Redo'}</button>
-  </li>`).join('');
-  const pending=queue.filter(q=>q.status==='wait').length;
-  $('go').disabled=batch||!pending;
-  $('go').textContent=pending>1?`Upscale and save all (${pending})`:'Upscale and save';
-}
-function setStatus(q,status,note){q.status=status;if(note!==undefined)q.note=note;renderList()}
-function addFiles(files){
-  const ok=[...files].filter(f=>isImage(f)||isVideo(f));
-  const skipped=files.length-ok.length;
-  for(const f of ok)queue.push({id:++nid,file:f,kind:isVideo(f)?'video':'photo',status:'wait',note:''});
-  renderList();
-  if(skipped)say(`${skipped} file${skipped>1?'s were':' was'} skipped because ${skipped>1?'they aren’t':'it isn’t a'} photo${skipped>1?'s or videos':' or video'}.`,1);
-  else if(ok.length)say(queue.length>1?`${queue.length} files in the list. Tap one to preview it.`:'');
-  if(!cur&&ok.length&&!batch){const f=queue.find(q=>q.status==='wait');show(f).catch(e=>{setStatus(f,'err',e.message);say(e.message,1)})}
-}
+  colour = vec4(clamp(result, 0.0, 1.0), centre.a);
+}`;
 
-/* ---------- loading a file into the viewer ---------- */
-async function show(q){
-  if(!q)return;
-  if(!gl)initGL();
-  cur=q;renderList();
-  if(objURL)URL.revokeObjectURL(objURL);objURL=URL.createObjectURL(q.file);
-  mode=null;
-  if(q.kind==='photo'){
-    const img=new Image();img.src=objURL;
-    try{await img.decode()}catch{throw new Error('This browser can’t open that image.')}
-    srcCanvas=document.createElement('canvas');srcCanvas.width=img.naturalWidth;srcCanvas.height=img.naturalHeight;
-    srcCanvas.getContext('2d').drawImage(img,0,0);
-    setSize(img.naturalWidth,img.naturalHeight);mode='photo';render(srcCanvas);
-    $('orig').src=objURL;$('orig').hidden=false;$('kind').textContent='Photo';
-  }else{
-    vid.pause();vid.src=objURL;
-    await new Promise((ok,no)=>{vid.onloadedmetadata=ok;vid.onerror=()=>no(new Error('This browser can’t play that video format. Try MP4 (H.264).'))});
-    setSize(vid.videoWidth,vid.videoHeight);mode='video';
-    vid.currentTime=Math.min(1,vid.duration/3||0);await new Promise(ok=>vid.onseeked=ok);render(vid);
-    $('orig').hidden=true;
-    const d=vid.duration;$('kind').textContent=`Video · ${Math.floor(d/60)}:${String(Math.round(d%60)).padStart(2,'0')}`;
-  }
-  q.dims=`${SW}×${SH}`;
-  $('drop').style.display='none';$('view').style.display='block';split();renderList();
-}
-function split(){const v=$('split').value,p=mode==='photo';$('orig').style.clipPath=`inset(0 ${100-v}% 0 0)`;$('bar').style.left=v+'%';
-  document.querySelectorAll('.tag,.split,#bar').forEach(e=>e.hidden=!p)}
+        /* =====================================================================
+     WEBGL SETUP AND DRAWING
+     ===================================================================== */
 
-/* ---------- saving ---------- */
-function download(name,blob){
-  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;
-  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),120000);
-}
-async function doPhoto(q){
-  render(srcCanvas);
-  const jpg=$('fmt').value==='jpg';
-  const blob=await new Promise(ok=>cv.toBlob(ok,jpg?'image/jpeg':'image/png',.95));
-  if(!blob)throw new Error('Could not encode the image.');
-  download(`${baseName(q.file)}_${$('target').value}p.${jpg?'jpg':'png'}`,blob);
-}
-function pickMime(){
-  for(const m of['video/mp4;codecs=avc1.640028,mp4a.40.2','video/mp4;codecs=avc1','video/mp4','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'])
-    if(window.MediaRecorder&&MediaRecorder.isTypeSupported(m))return m;
-  return null;
-}
-async function doVideo(q){
-  const mime=pickMime();if(!mime)throw new Error('This browser can’t record video. Try Chrome or Edge on a computer.');
-  if(!actx){actx=new AudioContext();anode=actx.createMediaElementSource(vid);adest=actx.createMediaStreamDestination();anode.connect(adest)}
-  await actx.resume();
-  const rvfc='requestVideoFrameCallback' in vid;
-  const cs=cv.captureStream(rvfc?0:30),vt=cs.getVideoTracks()[0];
-  const rec=new MediaRecorder(new MediaStream([vt,...adest.stream.getAudioTracks()]),{mimeType:mime,videoBitsPerSecond:Math.round(W*H*6),audioBitsPerSecond:160000});
-  const chunks=[];rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  const done=new Promise(ok=>rec.onstop=ok);
-  vid.pause();vid.currentTime=0;await new Promise(ok=>vid.onseeked=ok);
-  vid.muted=false;vid.loop=false;running=true;
-  let last=-1;
-  const tick=()=>{if(!running)return;render(vid);vt.requestFrame&&vt.requestFrame();
-    const p=Math.floor(vid.currentTime/vid.duration*100);$('progi').style.width=p+'%';
-    if(p!==last){last=p;q.pct=p;const s=list.querySelector(`li[data-id="${q.id}"] .st`);if(s)s.textContent=p+'%'}
-    rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick)};
-  rec.start(1000);
-  rvfc?vid.requestVideoFrameCallback(tick):requestAnimationFrame(tick);
-  let note='';
-  try{await vid.play()}catch(e){vid.muted=true;note='no audio (browser blocked sound)';await vid.play()}
-  await new Promise(ok=>{vid.onended=ok;stopNow=()=>{vid.pause();ok()}});
-  running=false;stopNow=null;rec.stop();await done;
-  if(cancelled)return null;
-  download(`${baseName(q.file)}_${$('target').value}p.${mime.startsWith('video/mp4')?'mp4':'webm'}`,new Blob(chunks,{type:mime.split(';')[0]}));
-  return note;
-}
-async function runAll(){
-  if(!await window.licenceOK())return;
-  try{if(!gl)initGL()}catch(e){return say(e.message,1)}
-  batch=true;cancelled=false;$('cancel').hidden=false;$('add').disabled=$('target').disabled=true;renderList();
-  const todo=queue.filter(q=>q.status==='wait');let n=0,fails=0;
-  for(const q of todo){
-    if(cancelled)break;
-    if(!queue.includes(q))continue;
-    n++;q.pct=null;setStatus(q,'busy','');
-    say(`Working on ${n} of ${todo.length}: ${q.file.name}${q.kind==='video'?' (real time, keep this tab visible)':''}`);
-    $('prog').style.display=q.kind==='video'?'block':'none';$('progi').style.width='0';
-    try{
-      await show(q);
-      let note='';
-      if(q.kind==='photo')await doPhoto(q);else note=await doVideo(q);
-      if(cancelled&&q.kind==='video'){setStatus(q,'wait','');break}
-      setStatus(q,'done',note||'');
-    }catch(e){fails++;running=false;setStatus(q,'err',e.message)}
-  }
-  batch=false;running=false;$('cancel').hidden=true;$('prog').style.display='none';$('add').disabled=$('target').disabled=false;renderList();
-  const saved=todo.filter(q=>q.status==='done').length;
-  say(cancelled?`Stopped. ${saved} file${saved===1?'':'s'} saved.`:`Finished: ${saved} saved${fails?`, ${fails} failed (see the list)`:''}. Check your downloads.`,!!fails&&!cancelled);
-}
+        function compileProgram(fragmentSource) {
+          const program = gl.createProgram();
+          const stages = [
+            [gl.VERTEX_SHADER, VERTEX_SHADER],
+            [gl.FRAGMENT_SHADER, fragmentSource],
+          ];
+          for (const [type, source] of stages) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+              throw new Error(gl.getShaderInfoLog(shader));
+            }
+            gl.attachShader(program, shader);
+          }
+          gl.linkProgram(program);
+          return program;
+        }
 
-/* ---------- events ---------- */
-$('file').onchange=e=>{addFiles(e.target.files);e.target.value=''};
-const st=$('stage');
-st.ondragover=e=>{e.preventDefault();st.classList.add('over')};
-st.ondragleave=()=>st.classList.remove('over');
-st.ondrop=e=>{e.preventDefault();st.classList.remove('over');if(!batch)addFiles(e.dataTransfer.files)};
-document.addEventListener('dragover',e=>e.preventDefault());
-document.addEventListener('drop',e=>{e.preventDefault();if(!batch&&e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
-$('split').oninput=split;
-$('sharp').oninput=()=>{$('shv').textContent=$('sharp').value+'%';redraw()};
-$('target').onchange=()=>{if(!mode)return;try{setSize(SW,SH);redraw()}catch(e){say(e.message,1)}};
-$('add').onclick=()=>$('file').click();
-$('go').onclick=runAll;
-$('cancel').onclick=()=>{cancelled=true;if(stopNow)stopNow();say('Stopping…')};
-$('clear').onclick=()=>{queue=[];cur=null;mode=null;$('view').style.display='none';$('drop').style.display='';$('readout').hidden=true;
-  vid.removeAttribute('src');vid.load();if(objURL)URL.revokeObjectURL(objURL);objURL=null;renderList();say('')};
-list.onclick=e=>{
-  if(batch)return;
-  const x=e.target.closest('[data-x]');
-  if(x){const q=queue.find(q=>q.id==x.dataset.x);if(!q)return;
-    if(q.status==='wait'){queue=queue.filter(i=>i!==q);if(cur===q){cur=null;const nx=queue[0];if(nx)show(nx).catch(err=>say(err.message,1));else $('clear').onclick()}}
-    else setStatus(q,'wait','');
-    renderList();return}
-  const li=e.target.closest('li');if(!li)return;
-  const q=queue.find(q=>q.id==li.dataset.id);
-  if(q)show(q).then(()=>say(q.kind==='photo'?'Drag across the picture to compare.':'Preview shows one frame of the video.')).catch(err=>{setStatus(q,'err',err.message);say(err.message,1)});
-};
-}
-</script>
-</body>
+        function createTexture(filter) {
+          const texture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, filter);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          return texture;
+        }
+
+        function initWebGL() {
+          gl = canvas.getContext('webgl2', {
+            preserveDrawingBuffer: true, // keeps the image so it can be saved
+            premultipliedAlpha: false,
+            alpha: true,
+          });
+          if (!gl) throw new Error('Your browser does not support WebGL2, which this tool needs.');
+
+          resizeProgram = compileProgram(RESIZE_SHADER);
+          sharpenProgram = compileProgram(SHARPEN_SHADER);
+          sourceTexture = createTexture(gl.NEAREST); // pass 1 does its own smoothing
+          resizedTexture = createTexture(gl.LINEAR);
+          resizedFramebuffer = gl.createFramebuffer();
+        }
+
+        // Works out the output size from the chosen target (720, 1080, 1440 or 2160).
+        // The SHORTER side becomes the target, so portrait files work too.
+        // Sizes are rounded to even numbers because video encoders need that.
+        function setSourceSize(width, height) {
+          sourceWidth = width;
+          sourceHeight = height;
+
+          const target = Number(byId('target').value);
+          const scale = target / Math.min(width, height);
+          outputWidth = Math.max(2, Math.round((width * scale) / 2) * 2);
+          outputHeight = Math.max(2, Math.round((height * scale) / 2) * 2);
+
+          const maxSize = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+          if (outputWidth > maxSize || outputHeight > maxSize) {
+            throw new Error('Too big for this device’s graphics card. Try a lower target.');
+          }
+
+          canvas.width = outputWidth;
+          canvas.height = outputHeight;
+
+          // Give pass 1 an empty texture of the output size to draw into
+          gl.bindTexture(gl.TEXTURE_2D, resizedTexture);
+          gl.texImage2D(
+            gl.TEXTURE_2D,
+            0,
+            gl.RGBA,
+            outputWidth,
+            outputHeight,
+            0,
+            gl.RGBA,
+            gl.UNSIGNED_BYTE,
+            null,
+          );
+          gl.bindFramebuffer(gl.FRAMEBUFFER, resizedFramebuffer);
+          gl.framebufferTexture2D(
+            gl.FRAMEBUFFER,
+            gl.COLOR_ATTACHMENT0,
+            gl.TEXTURE_2D,
+            resizedTexture,
+            0,
+          );
+
+          // Update the readout line
+          byId('dims').textContent = `${width}×${height} → ${outputWidth}×${outputHeight}`;
+          byId('factor').textContent =
+            scale >= 1
+              ? `×${scale.toFixed(2)} larger`
+              : `already above ${target}p, this will shrink it`;
+          byId('readout').hidden = false;
+        }
+
+        // Draws one image (the photo canvas or the current video frame) through both passes.
+        function render(imageSource) {
+          // Upload the source to the graphics card (flipped, because WebGL counts rows from the bottom)
+          gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, imageSource);
+
+          // Pass 1: resize into resizedTexture
+          gl.bindFramebuffer(gl.FRAMEBUFFER, resizedFramebuffer);
+          gl.viewport(0, 0, outputWidth, outputHeight);
+          gl.useProgram(resizeProgram);
+          gl.uniform1i(gl.getUniformLocation(resizeProgram, 'sourceImage'), 0);
+          gl.uniform2f(
+            gl.getUniformLocation(resizeProgram, 'sourceSize'),
+            sourceWidth,
+            sourceHeight,
+          );
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+
+          // Pass 2: sharpen onto the visible canvas
+          const isPhoto = viewerMode === 'photo';
+          const sharpenPercent = Number(byId(isPhoto ? 'psharp' : 'sharp').value);
+          const clarityPercent = isPhoto ? Number(byId('pclar').value) : 0;
+          // Bigger enlargements get a slightly wider sharpening radius (between 1 and 3 pixels)
+          const radius = Math.min(3, Math.max(1, (outputWidth / sourceWidth) * 0.6));
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, outputWidth, outputHeight);
+          gl.useProgram(sharpenProgram);
+          gl.bindTexture(gl.TEXTURE_2D, resizedTexture);
+          gl.uniform1i(gl.getUniformLocation(sharpenProgram, 'resizedImage'), 0);
+          gl.uniform2f(
+            gl.getUniformLocation(sharpenProgram, 'outputSize'),
+            outputWidth,
+            outputHeight,
+          );
+          gl.uniform1f(
+            gl.getUniformLocation(sharpenProgram, 'sharpenAmount'),
+            sharpenPercent / 100,
+          );
+          gl.uniform1f(
+            gl.getUniformLocation(sharpenProgram, 'clarityAmount'),
+            clarityPercent / 100,
+          );
+          gl.uniform1f(gl.getUniformLocation(sharpenProgram, 'radius'), radius);
+          gl.drawArrays(gl.TRIANGLES, 0, 3);
+        }
+
+        // Redraws the preview after a setting changes.
+        function redrawPreview() {
+          try {
+            if (viewerMode === 'photo') {
+              render(photoCanvas);
+            } else if (viewerMode === 'video' && !videoRecording && video.readyState >= 2) {
+              render(video);
+            }
+          } catch (error) {
+            showMessage(error.message, true);
+          }
+        }
+
+        /* =====================================================================
+     QUEUE (the file list)
+     ===================================================================== */
+
+        const STATUS_LABELS = { wait: 'Waiting', busy: 'Working', done: 'Saved', err: 'Failed' };
+
+        function renderQueue() {
+          queueList.hidden = queue.length === 0;
+          byId('clear').hidden = queue.length === 0 || batchRunning;
+
+          queueList.innerHTML = queue
+            .map((item) => {
+              const details = [
+                item.kind === 'video' ? 'Video' : 'Photo',
+                formatMegabytes(item.file.size),
+              ];
+              if (item.dims) details.push(item.dims);
+              if (item.note) details.push(item.note);
+
+              const statusText =
+                item.status === 'busy' && item.percent != null
+                  ? item.percent + '%'
+                  : STATUS_LABELS[item.status];
+
+              // Waiting items get a remove button (✕); finished or failed items get "Redo"
+              const isWaiting = item.status === 'wait';
+              const buttonText = isWaiting ? '✕' : 'Redo';
+              const buttonLabel = `${isWaiting ? 'Remove' : 'Redo'} ${escapeHtml(item.file.name)}`;
+
+              return `
+          <li data-id="${item.id}" class="${item === shownItem ? 'cur' : ''}">
+            <span class="nm">${escapeHtml(item.file.name)}</span>
+            <span class="mt">${escapeHtml(details.join(' · '))}</span>
+            <span class="st ${item.status}">${statusText}</span>
+            <button class="x" data-x="${item.id}" aria-label="${buttonLabel}" ${batchRunning ? 'disabled' : ''}>
+              ${buttonText}
+            </button>
+          </li>`;
+            })
+            .join('');
+
+          const waitingCount = queue.filter((item) => item.status === 'wait').length;
+          byId('go').disabled = batchRunning || waitingCount === 0;
+          byId('go').textContent =
+            waitingCount > 1 ? `Upscale and save all (${waitingCount})` : 'Upscale and save';
+        }
+
+        function setItemStatus(item, status, note) {
+          item.status = status;
+          if (note !== undefined) item.note = note;
+          renderQueue();
+        }
+
+        function addFiles(fileList) {
+          // Identify a file by name + size + date, so the same file isn't added twice
+          const fingerprint = (file) => `${file.name}|${file.size}|${file.lastModified}`;
+          const alreadyQueued = new Set(
+            queue.filter((item) => item.status !== 'done').map((item) => fingerprint(item.file)),
+          );
+
+          const allFiles = [...fileList];
+          const mediaFiles = allFiles.filter((file) => isImageFile(file) || isVideoFile(file));
+          const newFiles = mediaFiles.filter((file) => {
+            const key = fingerprint(file);
+            if (alreadyQueued.has(key)) return false;
+            alreadyQueued.add(key);
+            return true;
+          });
+
+          for (const file of newFiles) {
+            queue.push({
+              id: ++nextItemId,
+              file,
+              kind: isVideoFile(file) ? 'video' : 'photo',
+              status: 'wait',
+              note: '',
+            });
+          }
+          renderQueue();
+
+          const notMediaCount = allFiles.length - mediaFiles.length;
+          const duplicateCount = mediaFiles.length - newFiles.length;
+          if (notMediaCount > 0) {
+            showMessage(
+              `${notMediaCount} file(s) skipped because they aren’t photos or videos.`,
+              true,
+            );
+          } else if (duplicateCount > 0) {
+            showMessage(`${duplicateCount} file(s) already in the list, so skipped.`);
+          } else if (newFiles.length > 0) {
+            showMessage(
+              queue.length > 1 ? `${queue.length} files in the list. Tap one to preview it.` : '',
+            );
+          }
+
+          // Preview the first waiting file if nothing is shown yet
+          if (!shownItem && newFiles.length > 0 && !batchRunning) {
+            const first = queue.find((item) => item.status === 'wait');
+            showInViewer(first).catch((error) => {
+              setItemStatus(first, 'err', error.message);
+              showMessage(error.message, true);
+            });
+          }
+        }
+
+        /* =====================================================================
+     VIEWER (loads a file and shows the before/after preview)
+     ===================================================================== */
+
+        async function showInViewer(item) {
+          if (!item) return;
+          if (!gl) initWebGL();
+
+          shownItem = item;
+          renderQueue();
+
+          if (fileUrl) URL.revokeObjectURL(fileUrl);
+          fileUrl = URL.createObjectURL(item.file);
+          viewerMode = null;
+
+          if (item.kind === 'photo') {
+            const image = new Image();
+            image.src = fileUrl;
+            try {
+              await image.decode();
+            } catch {
+              throw new Error('This browser can’t open that image.');
+            }
+
+            // Drawing onto a normal canvas first applies the photo's rotation (EXIF) correctly
+            photoCanvas = document.createElement('canvas');
+            photoCanvas.width = image.naturalWidth;
+            photoCanvas.height = image.naturalHeight;
+            photoCanvas.getContext('2d').drawImage(image, 0, 0);
+
+            setSourceSize(image.naturalWidth, image.naturalHeight);
+            viewerMode = 'photo';
+            render(photoCanvas);
+
+            byId('orig').src = fileUrl; // the "Original" half of the compare slider
+            byId('orig').hidden = false;
+            byId('kind').textContent = 'Photo';
+          } else {
+            video.pause();
+            video.src = fileUrl;
+            await new Promise((resolve, reject) => {
+              video.onloadedmetadata = resolve;
+              video.onerror = () =>
+                reject(new Error('This browser can’t play that video format. Try MP4 (H.264).'));
+            });
+
+            setSourceSize(video.videoWidth, video.videoHeight);
+            viewerMode = 'video';
+
+            // Preview a frame about a third of the way in (at most 1 second)
+            video.currentTime = Math.min(1, video.duration / 3 || 0);
+            await new Promise((resolve) => (video.onseeked = resolve));
+            render(video);
+
+            byId('orig').hidden = true;
+            const minutes = Math.floor(video.duration / 60);
+            const seconds = String(Math.round(video.duration % 60)).padStart(2, '0');
+            byId('kind').textContent = `Video · ${minutes}:${seconds}`;
+          }
+
+          item.dims = `${sourceWidth}×${sourceHeight}`;
+          byId('drop').style.display = 'none';
+          byId('view').style.display = 'block';
+          updateCompareSlider();
+          renderQueue();
+        }
+
+        // The compare slider: the original photo sits on top and is cut off at the slider position.
+        // Only photos have it.
+        function updateCompareSlider() {
+          const position = byId('split').value;
+          byId('orig').style.clipPath = `inset(0 ${100 - position}% 0 0)`;
+          byId('bar').style.left = position + '%';
+
+          const isPhoto = viewerMode === 'photo';
+          document.querySelectorAll('.tag, .split, #bar').forEach((element) => {
+            element.hidden = !isPhoto;
+          });
+        }
+
+        /* =====================================================================
+     SAVING
+     ===================================================================== */
+
+        function downloadFile(fileName, blob) {
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(blob);
+          link.download = fileName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(link.href), 120000);
+        }
+
+        async function savePhoto(item) {
+          render(photoCanvas);
+          const asJpeg = byId('fmt').value === 'jpg';
+          const blob = await new Promise((resolve) =>
+            canvas.toBlob(resolve, asJpeg ? 'image/jpeg' : 'image/png', 0.95),
+          );
+          if (!blob) throw new Error('Could not encode the image.');
+
+          const target = byId('target').value;
+          downloadFile(
+            `${fileNameWithoutExtension(item.file)}_${target}p.${asJpeg ? 'jpg' : 'png'}`,
+            blob,
+          );
+        }
+
+        // Picks the best video format this browser can record. MP4 first, then WebM.
+        function pickVideoFormat() {
+          const formats = [
+            'video/mp4;codecs=avc1.640028,mp4a.40.2',
+            'video/mp4;codecs=avc1',
+            'video/mp4',
+            'video/webm;codecs=vp9,opus',
+            'video/webm;codecs=vp8,opus',
+            'video/webm',
+          ];
+          if (!window.MediaRecorder) return null;
+          return formats.find((format) => MediaRecorder.isTypeSupported(format)) || null;
+        }
+
+        // Plays the video once in real time, upscaling and recording every frame.
+        // Returns a note for the list (e.g. about audio), or null if stopped early.
+        async function saveVideo(item) {
+          const format = pickVideoFormat();
+          if (!format)
+            throw new Error('This browser can’t record video. Try Chrome or Edge on a computer.');
+
+          // Send the video's sound into the recording instead of the speakers (set up once)
+          if (!audioContext) {
+            audioContext = new AudioContext();
+            const videoSound = audioContext.createMediaElementSource(video);
+            audioDestination = audioContext.createMediaStreamDestination();
+            videoSound.connect(audioDestination);
+          }
+          await audioContext.resume();
+
+          // requestVideoFrameCallback runs once per real video frame. Older browsers fall back
+          // to requestAnimationFrame and a fixed 30 fps recording.
+          const hasFrameCallback = 'requestVideoFrameCallback' in video;
+          const canvasStream = canvas.captureStream(hasFrameCallback ? 0 : 30);
+          const videoTrack = canvasStream.getVideoTracks()[0];
+
+          const recorder = new MediaRecorder(
+            new MediaStream([videoTrack, ...audioDestination.stream.getAudioTracks()]),
+            {
+              mimeType: format,
+              videoBitsPerSecond: Math.round(outputWidth * outputHeight * 6), // about 12 Mbps at 1080p
+              audioBitsPerSecond: 160000,
+            },
+          );
+          const chunks = [];
+          recorder.ondataavailable = (event) => {
+            if (event.data.size) chunks.push(event.data);
+          };
+          const recorderStopped = new Promise((resolve) => (recorder.onstop = resolve));
+
+          // Rewind to the start
+          video.pause();
+          video.currentTime = 0;
+          await new Promise((resolve) => (video.onseeked = resolve));
+          video.muted = false;
+          video.loop = false;
+          videoRecording = true;
+
+          // Runs for every frame: upscale it, hand it to the recorder, update the progress
+          let lastPercent = -1;
+          const scheduleNextFrame = () =>
+            hasFrameCallback
+              ? video.requestVideoFrameCallback(onFrame)
+              : requestAnimationFrame(onFrame);
+          const onFrame = () => {
+            if (!videoRecording) return;
+            render(video);
+            if (videoTrack.requestFrame) videoTrack.requestFrame();
+
+            const percent = Math.floor((video.currentTime / video.duration) * 100);
+            byId('progi').style.width = percent + '%';
+            if (percent !== lastPercent) {
+              lastPercent = percent;
+              item.percent = percent;
+              const statusCell = queueList.querySelector(`li[data-id="${item.id}"] .st`);
+              if (statusCell) statusCell.textContent = percent + '%';
+            }
+            scheduleNextFrame();
+          };
+
+          recorder.start(1000);
+          scheduleNextFrame();
+
+          // Some browsers block playing sound without a click. Then record without audio.
+          let note = '';
+          try {
+            await video.play();
+          } catch {
+            video.muted = true;
+            note = 'no audio (browser blocked sound)';
+            await video.play();
+          }
+
+          // Wait until the video ends, or the Stop button is pressed
+          await new Promise((resolve) => {
+            video.onended = resolve;
+            stopCurrentVideo = () => {
+              video.pause();
+              resolve();
+            };
+          });
+
+          videoRecording = false;
+          stopCurrentVideo = null;
+          recorder.stop();
+          await recorderStopped;
+
+          if (stopRequested) return null;
+
+          const extension = format.startsWith('video/mp4') ? 'mp4' : 'webm';
+          const target = byId('target').value;
+          const blob = new Blob(chunks, { type: format.split(';')[0] });
+          downloadFile(`${fileNameWithoutExtension(item.file)}_${target}p.${extension}`, blob);
+          return note;
+        }
+
+        // Processes every waiting file in the list, one after another.
+        async function processQueue() {
+          if (!(await window.licenceOK())) return; // from the licence script
+
+          try {
+            if (!gl) initWebGL();
+          } catch (error) {
+            showMessage(error.message, true);
+            return;
+          }
+
+          batchRunning = true;
+          stopRequested = false;
+          byId('cancel').hidden = false;
+          byId('add').disabled = true;
+          byId('target').disabled = true;
+          renderQueue();
+
+          const toProcess = queue.filter((item) => item.status === 'wait');
+          let position = 0;
+          let failedCount = 0;
+
+          for (const item of toProcess) {
+            if (stopRequested) break;
+            if (!queue.includes(item)) continue; // removed while waiting
+
+            position++;
+            item.percent = null;
+            setItemStatus(item, 'busy', '');
+
+            const videoHint = item.kind === 'video' ? ' (real time, keep this tab visible)' : '';
+            showMessage(
+              `Working on ${position} of ${toProcess.length}: ${item.file.name}${videoHint}`,
+            );
+            byId('prog').style.display = item.kind === 'video' ? 'block' : 'none';
+            byId('progi').style.width = '0';
+
+            try {
+              await showInViewer(item);
+              let note = '';
+              if (item.kind === 'photo') {
+                await savePhoto(item);
+              } else {
+                note = await saveVideo(item);
+              }
+
+              if (stopRequested && item.kind === 'video') {
+                setItemStatus(item, 'wait', ''); // stopped half way, so it goes back to waiting
+                break;
+              }
+              setItemStatus(item, 'done', note || '');
+            } catch (error) {
+              failedCount++;
+              videoRecording = false;
+              setItemStatus(item, 'err', error.message);
+            }
+          }
+
+          batchRunning = false;
+          videoRecording = false;
+          byId('cancel').hidden = true;
+          byId('prog').style.display = 'none';
+          byId('add').disabled = false;
+          byId('target').disabled = false;
+          renderQueue();
+
+          const savedCount = toProcess.filter((item) => item.status === 'done').length;
+          if (stopRequested) {
+            showMessage(`Stopped. ${savedCount} file(s) saved.`);
+          } else {
+            const failedText = failedCount ? `, ${failedCount} failed (see the list)` : '';
+            showMessage(
+              `Finished: ${savedCount} saved${failedText}. Check your downloads.`,
+              failedCount > 0,
+            );
+          }
+        }
+
+        function clearQueue() {
+          queue = [];
+          shownItem = null;
+          viewerMode = null;
+          byId('view').style.display = 'none';
+          byId('drop').style.display = '';
+          byId('readout').hidden = true;
+          video.removeAttribute('src');
+          video.load();
+          if (fileUrl) URL.revokeObjectURL(fileUrl);
+          fileUrl = null;
+          renderQueue();
+          showMessage('');
+        }
+
+        /* =====================================================================
+     EVENTS
+     ===================================================================== */
+
+        // Choosing files with the file picker
+        byId('file').onchange = (event) => {
+          addFiles(event.target.files);
+          event.target.value = ''; // lets the same files be picked again later
+        };
+
+        // Drag and drop. The drop area only changes its outline; the actual drop is handled
+        // once, on the whole page (handling it in both places added every file twice).
+        stage.ondragover = (event) => {
+          event.preventDefault();
+          stage.classList.add('over');
+        };
+        stage.ondragleave = () => stage.classList.remove('over');
+        stage.ondrop = () => stage.classList.remove('over');
+
+        document.addEventListener('dragover', (event) => event.preventDefault());
+        document.addEventListener('drop', (event) => {
+          event.preventDefault();
+          if (!batchRunning && event.dataTransfer.files.length) addFiles(event.dataTransfer.files);
+        });
+
+        // Settings
+        byId('split').oninput = updateCompareSlider;
+
+        byId('sharp').oninput = () => {
+          byId('shv').textContent = byId('sharp').value + '%';
+          redrawPreview();
+        };
+        byId('psharp').oninput = () => {
+          byId('pshv').textContent = byId('psharp').value + '%';
+          redrawPreview();
+        };
+        byId('pclar').oninput = () => {
+          byId('pclv').textContent = byId('pclar').value + '%';
+          redrawPreview();
+        };
+
+        byId('target').onchange = () => {
+          if (!viewerMode) return;
+          try {
+            setSourceSize(sourceWidth, sourceHeight);
+            redrawPreview();
+          } catch (error) {
+            showMessage(error.message, true);
+          }
+        };
+
+        // "View at 100%" shows real pixels (scrollable) instead of shrinking to fit
+        byId('zoom').onclick = () => {
+          const zoomed = stage.classList.toggle('zoom');
+          byId('zoom').textContent = zoomed ? 'Fit to screen' : 'View at 100%';
+          byId('zoom').setAttribute('aria-pressed', zoomed);
+        };
+
+        // Buttons
+        byId('add').onclick = () => byId('file').click();
+        byId('go').onclick = processQueue;
+        byId('clear').onclick = clearQueue;
+        byId('cancel').onclick = () => {
+          stopRequested = true;
+          if (stopCurrentVideo) stopCurrentVideo();
+          showMessage('Stopping…');
+        };
+
+        // Clicks inside the file list
+        queueList.onclick = (event) => {
+          if (batchRunning) return;
+
+          // The ✕ / Redo button
+          const button = event.target.closest('[data-x]');
+          if (button) {
+            const item = queue.find((entry) => entry.id === Number(button.dataset.x));
+            if (!item) return;
+
+            if (item.status === 'wait') {
+              // Remove it; if it was in the viewer, show the next file (or clear the viewer)
+              queue = queue.filter((entry) => entry !== item);
+              if (shownItem === item) {
+                shownItem = null;
+                if (queue[0]) {
+                  showInViewer(queue[0]).catch((error) => showMessage(error.message, true));
+                } else {
+                  clearQueue();
+                }
+              }
+            } else {
+              setItemStatus(item, 'wait', ''); // Redo
+            }
+            renderQueue();
+            return;
+          }
+
+          // Anywhere else on a row: preview that file
+          const row = event.target.closest('li');
+          if (!row) return;
+          const item = queue.find((entry) => entry.id === Number(row.dataset.id));
+          if (!item) return;
+
+          showInViewer(item)
+            .then(() =>
+              showMessage(
+                item.kind === 'photo'
+                  ? 'Drag across the picture to compare. Use View at 100% to see real detail.'
+                  : 'Preview shows one frame of the video.',
+              ),
+            )
+            .catch((error) => {
+              setItemStatus(item, 'err', error.message);
+              showMessage(error.message, true);
+            });
+        };
+      }
+    </script>
+  </body>
 </html>
